@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CodeForm } from "../online/panels.tsx";
 import styles from "./home.module.css";
 import code from "./pictures/dead-and-wounded.webp";
 import ludo from "./pictures/ludo.webp";
@@ -10,8 +11,8 @@ import { Continue, Level } from "./returning.tsx";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const games = [
-  { href: "/ludo", save: "ludo", name: "Ludo", about: "Race your seeds home and send your rivals back to the start.", who: "2 to 4 players, or the computer", picture: ludo, alt: "A wooden Ludo board with red, green, yellow and blue seeds" },
-  { href: "/dead-and-wounded", save: "dead-and-wounded", name: "Dead and Wounded", about: "Hide a number, then crack your rival's before they crack yours.", who: "2 players, or the computer", picture: code, alt: "A wooden box with four number wheels, and two slates of guesses" },
+  { href: "/ludo", save: "ludo", name: "Ludo", about: "Race your seeds home and send your rivals back to the start.", who: "2 to 4 players online or on one screen, or the computer", picture: ludo, alt: "A wooden Ludo board with red, green, yellow and blue seeds" },
+  { href: "/dead-and-wounded", save: "dead-and-wounded", name: "Dead and Wounded", about: "Hide a number, then crack your rival's before they crack yours.", who: "2 players online or on one screen, or the computer", picture: code, alt: "A wooden box with four number wheels, and two slates of guesses" },
 ];
 const next = [
   { kind: "Board and cards", names: ["Four in a row", "Snakes and ladders", "Shapes and numbers card game"] },
@@ -39,6 +40,13 @@ export default function Home() {
         </div>
       </section>
       <main className={styles.page}>
+        <section className={styles.join}>
+          <div>
+            <h2>Play with friends online</h2>
+            <p>Open a game, choose friends online, and send them the link. No account needed.</p>
+          </div>
+          <CodeForm>Got a code from a friend?</CodeForm>
+        </section>
         <section>
           <h2>On the table now</h2>
           <ul className={styles.games}>
@@ -58,7 +66,7 @@ export default function Home() {
         <section className={styles.next}>
           <div>
             <h2>Coming next</h2>
-            <p>Playing online with friends through a link, and more games for the table.</p>
+            <p>More games for the same table.</p>
           </div>
           {next.map(({ kind, names }) => (
             <div key={kind}>

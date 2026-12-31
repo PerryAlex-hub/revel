@@ -5,7 +5,7 @@ export type Finish = (typeof finishes)[number];
 export type Reward = { points: number; before: number; after: number; badges: string[]; unlocked: string[] };
 
 export const badges: Record<string, { name: string; how: string }> = {
-  first: { name: "First win", how: "Win a game against the computer" },
+  first: { name: "First win", how: "Win a game against the computer or a friend online" },
   hunter: { name: "Hunter", how: "Knock out 3 seeds in one game" },
   untouched: { name: "Untouchable", how: "Win without losing a seed" },
   lucky: { name: "Lucky hands", how: "Roll 3 double sixes in one game" },
