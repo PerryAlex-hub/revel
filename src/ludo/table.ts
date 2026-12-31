@@ -16,9 +16,12 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { colours } from "../palette.ts";
+import type { cloths, finishes } from "../profile.ts";
+import { Confetti } from "../stage/confetti.ts";
 import { Dice, trayRadius } from "../stage/dice.ts";
-import { easeInOut, easeOut, type Stage } from "../stage/stage.ts";
-import { boardTextures, clothTextures, duskTexture, shadowTexture, woodTexture } from "../stage/textures.ts";
+import { easeInOut, easeOut, type Stage, calm } from "../stage/stage.ts";
+import { cup, lantern, plate } from "../stage/props.ts";
+import { boardTextures, clothTexture, clothWeave, duskTexture, shadowTexture, woodTexture } from "../stage/textures.ts";
 import { cellOf, home, yard } from "./layout.ts";
 import type { Move, State } from "./rules.ts";
 
@@ -46,7 +49,14 @@ export class Table {
   private readonly rings: InstancedMesh;
   private readonly targets: InstancedMesh;
   private readonly tray: Mesh[] = [];
-  private state?: State;
+  private readonly cloth = new MeshStandardMaterial({ normalMap: clothWeave(), roughness: 0.95 });
+  private readonly dusk = new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
+  private readonly glaze = new MeshStandardMaterial({ roughness: 0.2, envMapIntensity: 1.25 });
+  private readonly props = { lantern: lantern(), cup: cup(), plate: plate() };
+  private readonly confetti: Confetti;
+  private movable: Seed[] = [];
+  private party?: ReturnType<typeof setInterval>;
+  private nudge?: ReturnType<typeof setInterval>;
   private portrait = false;
   private closeUp = false;
 
@@ -62,14 +72,15 @@ export class Table {
     };
     const grain = woodTexture();
     const wood = new MeshStandardMaterial({ map: grain, roughness: 0.42 });
-    add(new Mesh(new PlaneGeometry(90, 90), new MeshStandardMaterial({ ...clothTextures(), roughness: 0.95 })), [0, floor, 0], { lie: true });
+    add(new Mesh(new PlaneGeometry(90, 90), this.cloth), [0, floor, 0], { lie: true });
     const shade = new Mesh(new PlaneGeometry(20.5, 20.5), new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
     add(shade, [0.3, floor + 0.01, 0.4], { lie: true }).receiveShadow = false;
-    const dusk = new Mesh(new PlaneGeometry(90, 90), new MeshBasicMaterial({ map: duskTexture(), transparent: true, depthWrite: false, fog: false }));
+    const dusk = new Mesh(new PlaneGeometry(90, 90), this.dusk);
     add(dusk, [2, floor + 0.02, 2], { lie: true }).receiveShadow = false;
     add(new Mesh(new RoundedBoxGeometry(16.1, 0.76, 16.1, 3, 0.16), wood), [0, floor + 0.36, 0], { casts: true });
-    const detail = Math.min(window.innerWidth, window.innerHeight) * window.devicePixelRatio > 620 ? 2048 : 1024;
-    add(new Mesh(new PlaneGeometry(15, 15), new MeshStandardMaterial({ ...boardTextures(detail), roughness: 1, envMapIntensity: 0.4 })), [0, 0, 0], { lie: true });
+    const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+    const detail = memory <= 3 ? 2048 : 3072;
+    add(new Mesh(new PlaneGeometry(15, 15), new MeshStandardMaterial({ ...boardTextures(detail), roughness: 0.76, envMapIntensity: 0.4 })), [0, 0, 0], { lie: true });
     for (const [x, z, width, depth] of [[0, -7.86, 16.3, 0.66], [0, 7.86, 16.3, 0.66], [-7.86, 0, 0.66, 15.2], [7.86, 0, 0.66, 15.2]]) {
       add(new Mesh(new RoundedBoxGeometry(width, 0.72, depth, 3, 0.14), wood), [x, -0.1, z], { casts: true });
     }
@@ -81,7 +92,7 @@ export class Table {
     );
     this.dice = new Dice(stage);
 
-    this.mesh = new InstancedMesh(seedGeometry(), new MeshStandardMaterial({ roughness: 0.2, envMapIntensity: 1.25 }), 16);
+    this.mesh = new InstancedMesh(seedGeometry(), this.glaze, 16);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     const glow = new MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
     this.rings = new InstancedMesh(new RingGeometry(0.44, 0.53, 40), glow, 16);
@@ -91,6 +102,9 @@ export class Table {
       mesh.count = 0;
       stage.scene.add(mesh);
     }
+    this.confetti = new Confetti(stage);
+    for (const prop of Object.values(this.props)) prop.position.y = floor;
+    stage.scene.add(...Object.values(this.props));
     stage.onLayout = (portrait) => this.layout(portrait);
   }
 
@@ -105,6 +119,12 @@ export class Table {
     for (const mesh of this.tray) mesh.position.set(x, mesh.position.y, z);
     this.dice.centre.set(x, floor + 0.1, z);
     this.dice.place();
+    const spots = portrait ? { lantern: [-5.6, -11.6], plate: [0.2, -11.4], cup: [5.4, -11.5] } : { lantern: [-11.6, -5.5], plate: [-11.4, 0.6], cup: [12.4, -7.2] };
+    for (const [name, [px, pz]] of Object.entries(spots)) {
+      const prop = this.props[name as keyof typeof this.props];
+      prop.position.set(px, floor, pz);
+      prop.rotation.y = portrait ? 0.5 : -0.4;
+    }
     const reach = trayRadius + 0.5;
     this.stage.points = [
       [-8.2, 0, -8.2], [8.2, 0, -8.2], [-8.2, 0, 8.2], [8.2, 0, 8.2], [-6, 1.3, -6.5], [6, 1.3, -6.5],
@@ -112,8 +132,45 @@ export class Table {
     ].map(([px, py, pz]) => new Vector3(px, py, pz));
   }
 
+  dress(cloth: (typeof cloths)[number], finish: (typeof finishes)[number]) {
+    this.cloth.map?.dispose();
+    this.dusk.map?.dispose();
+    this.cloth.map = clothTexture(cloth.ground, cloth.line);
+    this.dusk.map = duskTexture(cloth.night);
+    this.cloth.needsUpdate = this.dusk.needsUpdate = true;
+    Object.assign(this.glaze, { roughness: finish.roughness, metalness: finish.metalness });
+    this.stage.mood(cloth.night);
+    this.stage.redraw(true);
+  }
+
+  cheer(colour: number, power: number) {
+    if (calm()) return;
+    const [x, y] = power > 1 ? [7, 7] : cellOf(colour, 1, home);
+    this.confetti.burst(new Vector3(x - 7, 0.5, y - 7), power > 1 ? [...colours.map(({ hex }) => hex), "#fff3d6"] : [colours[colour].hex, "#fff3d6", "#f2b233"], power > 1 ? 130 : 34, power);
+  }
+
+  async celebrate(colour: number) {
+    if (calm()) return;
+    this.cheer(colour, 2.4);
+    clearInterval(this.party);
+    const party = (this.party = setInterval(() => this.cheer(colour, 2.1), 900));
+    let turned = 0;
+    await this.stage.animate(5200, (t) => {
+      if (this.party !== party) return;
+      const turn = easeInOut(t) * Math.PI * 2;
+      this.stage.yaw += turn - turned;
+      turned = turn;
+      this.stage.frame();
+    });
+    clearInterval(party);
+  }
+
+  calmDown() {
+    clearInterval(this.party);
+    this.party = undefined;
+  }
+
   show(state: State) {
-    this.state = state;
     this.seeds.length = 0;
     state.seeds.forEach((positions, colour) => positions.forEach((_, seed) => this.seeds.push({ colour, seed, position: new Vector3(), scale: 1 })));
     this.seeds.forEach(({ colour }, i) => this.mesh.setColorAt(i, new Color(colours[colour].hex)));
@@ -161,6 +218,7 @@ export class Table {
   }
 
   highlight(moves: Move[]) {
+    clearInterval(this.nudge);
     const matrix = new Matrix4();
     const chosen = this.seeds.filter(({ colour, seed }) => moves.some((move) => move.colour === colour && move.seed === seed));
     chosen.forEach(({ position, scale }, i) => this.rings.setMatrixAt(i, matrix.compose(new Vector3(position.x, 0.03, position.z), flat, one.clone().multiplyScalar(scale))));
@@ -168,10 +226,22 @@ export class Table {
       const [x, y] = cellOf(colour, seed, land);
       this.targets.setMatrixAt(i, matrix.compose(new Vector3(x - 7, 0.035, y - 7), flat, one));
     });
+    this.movable = chosen;
+    if (chosen.length > 0 && !calm()) this.nudge = setInterval(() => void this.bounce(), 1500);
     this.rings.count = chosen.length;
     this.targets.count = Math.min(16, moves.length);
     this.rings.instanceMatrix.needsUpdate = this.targets.instanceMatrix.needsUpdate = true;
     this.stage.redraw();
+  }
+
+  private bounce() {
+    if (this.stage.struggling) return;
+    const waiting = this.movable;
+    return this.stage.animate(460, (t) => {
+      if (waiting !== this.movable) return;
+      for (const seed of waiting) seed.position.y = Math.sin(t * Math.PI) * 0.34;
+      this.draw();
+    }, true, true);
   }
 
   pick(ray: Raycaster, moves: Move[]): Move | undefined {
@@ -192,7 +262,8 @@ export class Table {
     return best && best.gap < 0.95 ? best.move : undefined;
   }
 
-  async move(move: Move, after: State, onStep: (strength: number) => void) {
+  async move(move: Move, after: State, onStep: (kind: "hop" | "enter" | "knockOut", step: number) => void) {
+    this.movable = [];
     const { colour, seed, from, land, to, captures } = move;
     const piece = this.seeds.find((other) => other.colour === colour && other.seed === seed)!;
     const spots = from === yard ? [0] : Array.from({ length: land - from }, (_, i) => from + i + 1);
@@ -204,11 +275,17 @@ export class Table {
         piece.scale = size + (scale - size) * t;
         this.draw();
       });
-      onStep(height > 1 ? 0.8 : 0.35);
     };
-    for (const position of spots) {
+    for (const [i, position] of spots.entries()) {
       const [x, y] = cellOf(colour, seed, position);
       await hop(new Vector3(x - 7, 0, y - 7), from === yard ? 1.5 : 0.55, from === yard ? 380 : 135);
+      onStep(from === yard ? "enter" : "hop", i);
+    }
+    if (captures.length > 0) {
+      onStep("knockOut", 0);
+      this.stage.shake(0.3);
+      const [x, y] = cellOf(colour, seed, land);
+      this.confetti.burst(new Vector3(x - 7, 0.4, y - 7), [...captures.map((one) => colours[one.colour].hex), "#fff3d6"], 40, 0.9);
     }
     const sent = captures.map((captured) => {
       const other = this.seeds.find((item) => item.colour === captured.colour && item.seed === captured.seed)!;
@@ -216,15 +293,13 @@ export class Table {
       const { spot, scale } = this.resting(after, captured);
       return this.stage.animate(620, (t) => {
         other.position.lerpVectors(start, spot, easeOut(t));
-        other.position.y = Math.sin(t * Math.PI) * 3.4;
+        other.position.y = Math.sin(t * Math.PI) * 4.6;
         other.scale = scale;
         this.draw();
       });
     });
     await Promise.all(sent);
-    if (sent.length > 0) onStep(1);
     if (to !== land) await hop(this.resting(after, move).spot, 3, 620, 0.62);
-    this.state = after;
     const goals = this.seeds.map((item) => this.resting(after, item));
     const starts = this.seeds.map(({ position, scale }) => ({ position: position.clone(), scale }));
     await this.stage.animate(120, (t) => {
@@ -240,7 +315,4 @@ export class Table {
     return ray.intersectObjects(this.tray).length > 0 || ray.intersectObject(this.dice.mesh).length > 0;
   }
 
-  get current() {
-    return this.state;
-  }
 }

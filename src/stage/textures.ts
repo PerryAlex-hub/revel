@@ -24,7 +24,7 @@ function texture(source: HTMLCanvasElement, { colour = true, repeat = 1 } = {}):
   if (colour) result.colorSpace = SRGBColorSpace;
   result.wrapS = result.wrapT = RepeatWrapping;
   result.repeat.set(repeat, repeat);
-  result.anisotropy = 8;
+  result.anisotropy = 16;
   return result;
 }
 
@@ -163,23 +163,14 @@ export function boardTextures(pixels: number) {
       context.fill();
     });
   });
-  const roughness = canvas(half, (context, n) => {
-    context.fillStyle = "rgb(0 190 0)";
-    context.fillRect(0, 0, n, n);
-    boardShapes(context, n, (kind) => {
-      context.fillStyle = kind === "tile" || kind === "lane" ? "rgb(0 92 0)" : "rgb(0 205 0)";
-      context.fill();
-    });
-  });
-  return { map: texture(colour), normalMap: texture(normals(blurred(height, half / 900), 3), { colour: false }), roughnessMap: texture(roughness, { colour: false }) };
+  return { map: texture(colour), normalMap: texture(normals(blurred(height, half / 900), 3), { colour: false }) };
 }
 
-function adire(context: Draw, n: number) {
+function adire(context: Draw, n: number, ground: string, line: string) {
   const next = random(29);
-  context.fillStyle = indigo;
+  context.fillStyle = ground;
   context.fillRect(0, 0, n, n);
   const block = n / 4;
-  const line = "#7f95d1";
   context.lineCap = "round";
   for (let row = 0; row < 4; row++) {
     for (let column = 0; column < 4; column++) {
@@ -233,7 +224,9 @@ function adire(context: Draw, n: number) {
   context.globalAlpha = 1;
 }
 
-export function clothTextures() {
+export const clothTexture = (ground: string, line: string) => texture(canvas(1024, (context, n) => adire(context, n, ground, line)), { repeat: 5 });
+
+export function clothWeave() {
   const weave = canvas(256, (context, n) => {
     const next = random(17);
     for (let y = 0; y < n; y += 4) {
@@ -245,7 +238,7 @@ export function clothTextures() {
       }
     }
   });
-  return { map: texture(canvas(1024, adire), { repeat: 5 }), normalMap: texture(normals(weave, 0.9), { colour: false, repeat: 60 }) };
+  return texture(normals(weave, 0.9), { colour: false, repeat: 60 });
 }
 
 const pips: Record<number, number[][]> = {
@@ -300,13 +293,25 @@ export const shadowTexture = () =>
     }),
   );
 
-export const duskTexture = () =>
+export const duskTexture = (night: string) =>
   texture(
     canvas(256, (context, n) => {
       const fade = context.createRadialGradient(n / 2, n / 2, n * 0.09, n / 2, n / 2, n * 0.36);
-      fade.addColorStop(0, "rgb(9 14 40 / 0)");
-      fade.addColorStop(0.55, "rgb(9 14 40 / 0.55)");
-      fade.addColorStop(1, "rgb(9 14 40 / 0.96)");
+      fade.addColorStop(0, `${night}00`);
+      fade.addColorStop(0.55, `${night}88`);
+      fade.addColorStop(1, `${night}f5`);
+      context.fillStyle = fade;
+      context.fillRect(0, 0, n, n);
+    }),
+  );
+
+export const glowTexture = () =>
+  texture(
+    canvas(128, (context, n) => {
+      const fade = context.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+      fade.addColorStop(0, "rgb(255 196 110 / 0.9)");
+      fade.addColorStop(0.3, "rgb(255 150 60 / 0.3)");
+      fade.addColorStop(1, "rgb(255 130 40 / 0)");
       context.fillStyle = fade;
       context.fillRect(0, 0, n, n);
     }),

@@ -20,10 +20,12 @@ import {
 } from "three";
 
 export type Insets = { top: number; right: number; bottom: number; left: number };
-type Running = { start: number; duration: number; step: (progress: number) => void; done: () => void };
+type Running = { start: number; duration: number; step: (progress: number) => void; done: () => void; shadows: boolean; gentle: boolean };
 
 export const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 export const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export class Stage {
   readonly scene = new Scene();
@@ -43,7 +45,15 @@ export class Stage {
   private stale = true;
   private last = 0;
   private slow = 0;
-  private ratio = Math.min(window.devicePixelRatio, 2);
+  private sharp = 1;
+  private moving = 1.6;
+  private rest?: ReturnType<typeof setTimeout>;
+  private zoom = 1;
+  private readonly pan = new Vector3();
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  private glide = 0;
+  private reach = 50;
+  private size = "";
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -57,7 +67,12 @@ export class Stage {
     this.scene.fog = new Fog("#0b1230", 44, 92);
     this.light();
     this.listen();
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    new ResizeObserver(() => this.size !== this.measure() && this.resize()).observe(canvas.parentElement!);
+  }
+
+  private measure() {
+    const { clientWidth, clientHeight } = this.canvas.parentElement!;
+    return `${clientWidth} ${clientHeight}`;
   }
 
   private light() {
@@ -80,7 +95,7 @@ export class Stage {
     lamp.position.set(-14, 21, -11);
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(2048, 2048);
-    lamp.shadow.radius = 3.5;
+    lamp.shadow.radius = 2.5;
     lamp.shadow.normalBias = 0.04;
     lamp.shadow.bias = -0.0006;
     Object.assign(lamp.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 4, far: 52 });
@@ -88,40 +103,151 @@ export class Stage {
   }
 
   private listen() {
-    let from: { x: number; y: number; yaw: number; tilt: number; moved: boolean } | undefined;
-    const { canvas } = this;
+    const { canvas, fingers } = this;
+    let travelled = 0;
+    const spread = () => {
+      const [a, b] = [...fingers.values()];
+      return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+    };
     canvas.addEventListener("pointerdown", (event) => {
-      if (!event.isPrimary) return;
-      from = { x: event.clientX, y: event.clientY, yaw: this.yaw, tilt: this.tilt, moved: false };
       canvas.setPointerCapture(event.pointerId);
+      if (fingers.size === 0) travelled = 0;
+      this.glide = 0;
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (fingers.size > 1) travelled = 99;
     });
     canvas.addEventListener("pointermove", (event) => {
-      if (!from || !event.isPrimary) return;
-      const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
-      if (!from.moved && Math.hypot(dx, dy) < 9) return;
-      from.moved = true;
-      this.yaw = Math.max(-0.7, Math.min(0.7, from.yaw - dx * 0.004));
-      this.tilt = Math.max(0.6, Math.min(1.5, from.tilt + dy * 0.004));
+      const finger = fingers.get(event.pointerId);
+      if (!finger) return;
+      const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
+      if (fingers.size === 2) {
+        const before = spread();
+        Object.assign(finger, { x: event.clientX, y: event.clientY });
+        const after = spread();
+        const turn = Math.atan2(Math.sin(after.angle - before.angle), Math.cos(after.angle - before.angle));
+        this.yaw += turn;
+        this.zoomTo(this.zoom * (after.gap / Math.max(1, before.gap)), after.x, after.y);
+        this.slide(after.x - before.x, after.y - before.y);
+        this.frame();
+        return;
+      }
+      if (travelled < 9 && Math.hypot(dx, dy) + travelled < 9) return;
+      travelled = 99;
+      Object.assign(finger, { x: event.clientX, y: event.clientY });
+      if (event.buttons === 2 || event.shiftKey) this.slide(dx, dy);
+      else {
+        this.yaw -= dx * 0.0065;
+        this.tilt = Math.max(0.3, Math.min(1.5, this.tilt + dy * 0.005));
+        this.glide = dx * 0.0065;
+      }
       this.frame();
     });
-    canvas.addEventListener("pointerup", (event) => {
-      if (from && !from.moved) {
+    const lift = (event: PointerEvent) => {
+      if (!fingers.delete(event.pointerId)) return;
+      if (event.type === "pointerup" && travelled < 9) {
         const area = canvas.getBoundingClientRect();
         const x = ((event.clientX - area.left) / area.width) * 2 - 1;
         const y = 1 - ((event.clientY - area.top) / area.height) * 2;
         this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
         this.onTap(this.raycaster);
-      }
-      from = undefined;
-    });
-    canvas.addEventListener("pointercancel", () => (from = undefined));
+      } else if (fingers.size === 0 && Math.abs(this.glide) > 0.01) void this.coast();
+    };
+    canvas.addEventListener("pointerup", lift);
+    canvas.addEventListener("pointercancel", lift);
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      this.zoomTo(this.zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * (event.ctrlKey ? 0.012 : 0.004)), event.clientX, event.clientY);
+      this.frame();
+    }, { passive: false });
+    document.addEventListener("wheel", (event) => event.ctrlKey && event.preventDefault(), { passive: false });
+    document.addEventListener("gesturestart", (event) => event.preventDefault());
     document.addEventListener("visibilitychange", () => this.redraw());
+  }
+
+  private async coast() {
+    const speed = Math.max(-0.12, Math.min(0.12, this.glide));
+    let done = 0;
+    await this.animate(650, (t) => {
+      if (this.glide === 0) return;
+      const travelled = easeOut(t) * speed * 9;
+      this.yaw -= travelled - done;
+      done = travelled;
+      this.frame();
+    });
+  }
+
+  private get scale() {
+    return (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.reach) / this.canvas.clientHeight;
+  }
+
+  private slide(dx: number, dy: number) {
+    const flat = this.scale / Math.max(0.35, Math.sin(this.tilt));
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const [x, z] = [-dx * this.scale, -dy * flat];
+    this.pan.x = Math.max(-9, Math.min(9, this.pan.x + x * cos + z * sin));
+    this.pan.z = Math.max(-9, Math.min(9, this.pan.z - x * sin + z * cos));
+  }
+
+  private zoomTo(value: number, x: number, y: number) {
+    const next = Math.max(0.7, Math.min(4.5, value));
+    const area = this.canvas.getBoundingClientRect();
+    const [dx, dy] = [x - area.left - area.width / 2, y - area.top - area.height / 2];
+    const change = 1 - this.zoom / next;
+    this.slide(-dx * change, -dy * change);
+    this.zoom = next;
+    if (next <= 1) this.pan.multiplyScalar(0.8);
+  }
+
+  zoomBy(factor: number) {
+    const [from, to] = [this.zoom, Math.max(0.7, Math.min(4.5, this.zoom * factor))];
+    void this.animate(220, (t) => {
+      const { clientWidth, clientHeight } = this.canvas;
+      this.zoomTo(from + (to - from) * easeOut(t), clientWidth / 2, clientHeight / 2);
+      this.frame();
+    });
+  }
+
+  turnBy(angle: number) {
+    const from = this.yaw;
+    void this.animate(320, (t) => {
+      this.yaw = from + angle * easeInOut(t);
+      this.frame();
+    });
+  }
+
+  look(tilt: number, duration = 480): Promise<void> {
+    if (this.zoom === 1 && this.yaw === 0 && this.tilt === tilt && this.pan.lengthSq() === 0) return Promise.resolve();
+    this.glide = 0;
+    const full = Math.PI * 2;
+    const from = { yaw: this.yaw - Math.round(this.yaw / full) * full, tilt: this.tilt, zoom: this.zoom, pan: this.pan.clone() };
+    return this.animate(duration, (t) => {
+      const eased = easeInOut(t);
+      this.yaw = from.yaw * (1 - eased);
+      this.tilt = from.tilt + (tilt - from.tilt) * eased;
+      this.zoom = from.zoom + (1 - from.zoom) * eased;
+      this.pan.copy(from.pan).multiplyScalar(1 - eased);
+      this.frame();
+    });
+  }
+
+  shake(power: number) {
+    if (calm()) return;
+    void this.animate(320, (t) => {
+      const force = power * (1 - t) ** 2;
+      this.camera.position.x += Math.sin(t * 46) * force;
+      this.camera.position.y += Math.cos(t * 39) * force;
+      if (t === 1) this.frame();
+    });
   }
 
   resize() {
     const { clientWidth: width, clientHeight: height } = this.canvas.parentElement!;
     if (width === 0 || height === 0) return;
-    this.renderer.setPixelRatio(this.ratio);
+    const pixels = matchMedia("(pointer: coarse)").matches ? 3.2e6 : 6e6;
+    this.sharp = Math.max(1, Math.min(Math.max(window.devicePixelRatio, 2), 3, Math.sqrt(pixels / (width * height))));
+    this.renderer.setPixelRatio(this.size ? Math.min(this.moving, this.sharp) : 1);
+    this.size = this.measure();
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     const portrait = width < height * 1.05;
@@ -146,7 +272,7 @@ export class Stage {
     camera.updateProjectionMatrix();
     for (let i = 0; i < 14; i++) {
       camera.position.copy(target).addScaledVector(away, distance);
-      camera.up.set(0, this.tilt > 1.45 ? 0 : 1, this.tilt > 1.45 ? -1 : 0);
+      camera.up.set(0, 1, 0);
       camera.lookAt(target);
       camera.updateMatrixWorld();
       let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -162,7 +288,11 @@ export class Stage {
       distance *= 1 + (Math.max((x1 - x0) / (right - left), (y1 - y0) / (top - bottom)) - 1) * 0.9;
     }
     const fog = this.scene.fog as Fog;
-    [fog.near, fog.far] = [distance + 10, distance + 46];
+    [fog.near, fog.far] = [distance + 14, distance + 52];
+    this.reach = distance / this.zoom;
+    target.add(this.pan);
+    camera.position.copy(target).addScaledVector(away, this.reach);
+    camera.updateMatrixWorld();
     this.redraw();
   }
 
@@ -173,10 +303,10 @@ export class Stage {
     requestAnimationFrame((time) => this.tick(time));
   }
 
-  animate(duration: number, step: (progress: number) => void): Promise<void> {
+  animate(duration: number, step: (progress: number) => void, shadows = true, gentle = false): Promise<void> {
     return new Promise((done) => {
-      this.running.add({ start: performance.now(), duration, step, done });
-      this.redraw(true);
+      this.running.add({ start: performance.now(), duration, step, done, shadows, gentle });
+      this.redraw(shadows);
     });
   }
 
@@ -189,23 +319,49 @@ export class Stage {
       if (progress === 1) finished.push(item);
     }
     for (const item of finished) this.running.delete(item);
-    this.renderer.shadowMap.needsUpdate = this.stale || this.running.size > 0 || finished.length > 0;
+    const busy = this.fingers.size > 0 || [...this.running].some(({ gentle }) => !gentle);
+    if (busy) {
+      this.adapt(time);
+      this.setRatio(Math.min(this.moving, this.sharp));
+    } else this.last = 0;
+    this.renderer.shadowMap.needsUpdate = this.stale || [...this.running, ...finished].some(({ shadows }) => shadows);
     this.stale = false;
     this.renderer.render(this.scene, this.camera);
-    if (this.running.size > 0) {
-      this.adapt(time);
-      this.redraw();
-    } else this.last = 0;
+    clearTimeout(this.rest);
+    if (this.running.size > 0) this.redraw();
+    else if (this.renderer.getPixelRatio() !== this.sharp) this.rest = setTimeout(() => this.settle(), 160);
     for (const item of finished) item.done();
+  }
+
+  private settle() {
+    if ([...this.running].some(({ gentle }) => !gentle) || this.fingers.size > 0) return;
+    this.setRatio(this.sharp);
+    this.redraw();
+  }
+
+  private setRatio(ratio: number) {
+    if (Math.abs(this.renderer.getPixelRatio() - ratio) > 0.01) this.renderer.setPixelRatio(ratio);
   }
 
   private adapt(time: number) {
     const gap = this.last ? time - this.last : 16;
     this.last = time;
-    this.slow = gap > 24 && gap < 400 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
-    if (this.slow < 18 || this.ratio <= 1) return;
+    this.slow = gap > 24 ? this.slow + Math.min(5, gap / 24) : Math.max(0, this.slow - 0.5);
+    if (this.slow < 18 || this.moving <= 1) return;
     this.slow = 0;
-    this.ratio = Math.max(1, this.ratio - 0.35);
-    this.renderer.setPixelRatio(this.ratio);
+    this.moving = Math.max(1, this.moving - 0.3);
+  }
+
+  get struggling() {
+    return this.moving < 1.2;
+  }
+
+  get anisotropy() {
+    return this.renderer.capabilities.getMaxAnisotropy();
+  }
+
+  mood(night: string) {
+    (this.scene.background as Color).set(night);
+    (this.scene.fog as Fog).color.set(night);
   }
 }

@@ -9,7 +9,9 @@
 ## Ludo
 
 - Play against the computer, or with up to four friends on one screen.
-- Choose one or two dice, one or two houses each, and whether a capture sends your seed straight home.
+- Turn the board all the way round, zoom in on any square and move across it.
+- Earn points, levels and badges against the computer, and unlock new cloths and seeds.
+- Choose one or two dice, one or two houses each, and a bonus for knocking out a rival.
 - Works on phones, tablets and laptops, by touch, mouse or keyboard.
 - Your game is saved in your browser, so you can close the page and continue later.
 
@@ -32,10 +34,12 @@ npm run dev
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
 | `src/stage` | The camera, light, dice and textures that every game will share |
-| `src/ui` | Menus, buttons and sound |
+| `src/audio` | The music and sound effects, made by code |
+| `src/profile.ts` | Points, levels, badges and unlocks |
+| `src/ui` | Menus and buttons |
 
 - **The dice are fair.** The browser's secure random numbers pick the result first. Then a physics engine throws the dice, and each one is turned so that the picked number lands on top.
-- **There are no image downloads.** The wood, cloth and board are drawn in code when the page opens.
+- **There are no image or music files.** The wood, cloth and board are drawn in code, and the music is played by code too.
 - **It rests when nothing moves.** A new picture is drawn only when something changes, which saves battery.
 
 ## Contributing
