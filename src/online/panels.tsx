@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { titleOf } from "../games.ts";
+import { useOffline } from "../offline.tsx";
 import { IconButton } from "../ui/parts.tsx";
 import { findRoom, savedName } from "./connection.ts";
 import { cleanCode, cleanName, codeLength, patience, phrases } from "./messages.ts";
@@ -12,6 +13,7 @@ export function CodeForm({ children }: { children?: ReactNode }) {
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const offline = useOffline();
   const go = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -30,9 +32,9 @@ export function CodeForm({ children }: { children?: ReactNode }) {
       <label htmlFor="code">{children ?? "Have a code?"}</label>
       <div>
         <input id="code" value={code} onChange={(event) => setCode(cleanCode(event.target.value))} placeholder="ABCDE" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-        <button type="submit" disabled={busy || code.length !== codeLength}>Join</button>
+        <button type="submit" disabled={busy || offline || code.length !== codeLength}>Join</button>
       </div>
-      {problem && <p role="alert">{problem}</p>}
+      {offline ? <p>You&apos;re offline. Joining a friend needs the internet.</p> : problem && <p role="alert">{problem}</p>}
     </form>
   );
 }
@@ -51,6 +53,8 @@ export function NameField({ name, change }: { name: string; change: (name: strin
     </label>
   );
 }
+
+export const NeedsInternet = () => <p role="alert">You&apos;re offline. Playing friends online needs the internet, but the computer and one screen still work.</p>;
 
 export function Invite({ online }: { online: Online }) {
   const [name, setName, clean] = useName();

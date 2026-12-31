@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { levelOf, loadProfile } from "../profile.ts";
 import styles from "./home.module.css";
 
@@ -11,13 +11,10 @@ export function Level() {
   return level > 0 && <span className={styles.level}>Level {level}</span>;
 }
 
-export function Continue({ save }: { save: string }) {
-  const saved = useSyncExternalStore(never, () => {
-    try {
-      return localStorage.getItem(save) !== null;
-    } catch {
-      return false;
-    }
-  }, () => false);
-  return saved && <p className={styles.saved}>You have a game to finish</p>;
+export function OfflineNote() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (self.isSecureContext && self.origin !== "null") void navigator.serviceWorker?.ready.then(() => setReady(true));
+  }, []);
+  return ready && <p>Saved on this device, so you can play the computer without internet.</p>;
 }

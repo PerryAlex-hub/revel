@@ -4,8 +4,9 @@ import Link from "next/link";
 import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { type GameName, titleOf } from "../games.ts";
 import type { Link as Line } from "../online/link.ts";
-import { CodeForm, Invite, Lobby, NameField, Notice, Rematch, Say, useName } from "../online/panels.tsx";
+import { CodeForm, Invite, Lobby, NameField, NeedsInternet, Notice, Rematch, Say, useName } from "../online/panels.tsx";
 import { type Online, place, useOnline, type Wear } from "../online/use-online.ts";
+import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
 import { Choice, LevelBar, Looks, Over, type Shout, TableControls, useShouts } from "../ui/parts.tsx";
@@ -127,6 +128,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
     const [name, setName, clean] = useName();
     const [saved, setSaved] = useState<State>();
     const [points, setPoints] = useState<number>();
+    const offline = useOffline();
     const several = kit.seats.length > 1;
 
     useEffect(() => {
@@ -154,6 +156,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
           }}
         >
           <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", several ? "Friends online" : "Friend online"], ["friends", several ? "Friends, one screen" : "Friend, one screen"]]} value={against} change={setAgainst} />
+          {against === "online" && offline && <NeedsInternet />}
           {against === "online" && <NameField name={name} change={setName} />}
           {several && against !== "online" && <Choice name="count" label="Players" options={kit.seats.map((many): [number, string] => [many, String(many)])} value={count} change={setCount} />}
           <kit.Fields options={options} change={(next) => setOptions({ ...options, ...next })} against={against} />
@@ -161,7 +164,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
             <summary>How to play</summary>
             <div className="help">{kit.help}</div>
           </details>
-          <button className="main" type="submit" disabled={against === "online" && (!clean || online.busy)}>
+          <button className="main" type="submit" disabled={against === "online" && (offline || !clean || online.busy)}>
             {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
           </button>
           {online.problem && <p role="alert">{online.problem}</p>}
