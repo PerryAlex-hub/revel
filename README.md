@@ -6,16 +6,30 @@
 
 ![A Ludo board and a wooden box with number wheels, on an indigo adire cloth](docs/table.jpg)
 
-> Status: early development. Two games work, against the computer, with friends online, or with friends on one screen.
+> Status: early development. Five games work, against the computer, with friends online, or with friends on one screen.
+
+**Play it at [revel.ifechinwokedi.workers.dev](https://revel.ifechinwokedi.workers.dev/).**
+
+| Game | Players | What you do |
+|---|---|---|
+| Ludo | 1 to 4 | Race your seeds home and send rivals back to the start |
+| Dead and Wounded | 1 to 2 | Crack your rival's secret number before they crack yours |
+| Four in a row | 1 to 2 | Drop your discs and line up four |
+| Snakes and ladders | 1 to 4 | Climb the ladders, dodge the snakes, and get to 100 first |
+| Liar's dice | 1 to 4 | Hide your dice, raise the bid, and catch whoever is lying |
+
+## Play without internet
+
+Open Revel once with a connection, and the browser saves every game. After that you can play the computer, or friends on one screen, with no internet at all. Only rooms with friends online need a connection. You can also add Revel to your home screen like an app.
 
 ## Play with friends online
 
 Choose **Friends online**, open a room, and send the link or read out the five-letter code. Nobody needs an account.
 
-- Two to four people can play Ludo, and two can play Dead and Wounded.
+- Every game can be played online.
 - If you lose connection, or close the page by mistake, open the link again to get your seat back.
-- If someone leaves or takes too long, the computer can play for them until they return.
-- The server rolls the dice and checks every move. It never sends your secret number to the other player before the game ends.
+- If someone leaves, you choose: let the computer play for them, or end the game.
+- The server rolls the dice and checks every move. It never sends your secret number to the other player before the game ends, or your dice before somebody calls "Liar!".
 - There is no free chat, only a few ready-made phrases. A room is deleted about a day after its last move.
 
 ## Ludo
@@ -33,6 +47,23 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 - Hide a number with no digit repeated, then take turns to guess. **Dead** is a right digit in the right place, and **wounded** is a right digit in the wrong place.
 - Play the computer at three levels, or a friend.
 - Every guess is written on a slate, and you can cross off digits you have ruled out.
+
+## Four in a row
+
+- Drop discs into a wooden frame that stands on the table.
+- The computer has three levels. It looks further ahead on the harder ones.
+
+## Snakes and ladders
+
+- The snakes and ladders stand up from the board, and pieces climb and slide along them.
+- Choose whether you must land exactly on 100. A 6 rolls again.
+
+## Liar's dice
+
+- Everyone hides their dice under a cup, then bids on all the dice on the table together.
+- Call "Liar!" and every cup is lifted. Whoever was wrong loses a die.
+- Choose three or five dice each, and whether 1s count as any number.
+- On one screen, the dice stay covered until you pass the phone on.
 
 ## Run it
 
@@ -76,11 +107,14 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/ludo/rules.ts` | The rules, with no graphics, so the browser and the server share them |
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
-| `src/dead-and-wounded` | The same parts for Dead and Wounded: rules, computer player and 3D |
+| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice` | The same parts for each of the other games |
+| `src/games.ts` | The list of games, which the homepage and the server both read |
+| `src/play` | The start screen and turn loop that the newer games share |
 | `src/online` | Rooms, messages and the connection for online play |
 | `server/worker.ts` | The server: it keeps each room and passes moves along |
 | `src/stage` | The camera, light, dice and textures that every game will share |
-| `src/audio` | The music and sound effects, made by code |
+| `src/audio` | The sound effects and a song for each game, made by code |
+| `scripts` | Makes the file that saves the site for playing offline |
 | `src/profile.ts` | Points, levels, badges and unlocks |
 | `src/ui` | The React parts that every game shares: menus, buttons and the 3D room |
 

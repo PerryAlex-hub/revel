@@ -11,6 +11,9 @@ export const badges: Record<string, { name: string; how: string }> = {
   lucky: { name: "Lucky hands", how: "Roll 3 double sixes in one game" },
   breaker: { name: "Code breaker", how: "Crack a 4-digit number in 5 guesses or fewer" },
   mind: { name: "Sharp mind", how: "Crack a 4-digit number before the sharp computer" },
+  line: { name: "Straight line", how: "Beat the sharp computer at Four in a row" },
+  climber: { name: "Snake charmer", how: "Win Snakes and ladders without a single bite" },
+  liar: { name: "Straight face", how: "Win Liar's dice with 3 or more dice left" },
   streak: { name: "On fire", how: "Win 3 games in a row" },
 };
 

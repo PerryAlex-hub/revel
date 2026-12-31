@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { CodeForm, Invite, Lobby, NameField, Notice, Rematch, Say, useName } from "../online/panels.tsx";
+import { CodeForm, Invite, Lobby, NameField, NeedsInternet, Notice, Rematch, Say, useName } from "../online/panels.tsx";
 import { type Online, place, useOnline, type Wear } from "../online/use-online.ts";
+import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
 import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
@@ -44,7 +45,7 @@ export function DeadAndWounded() {
   const online = useOnline<Action, Event, State>("dead-and-wounded", wear, shout);
   const shown = place(online) ?? screen;
   const over = shown === "game" && view?.state.phase === "over";
-  const { room, view: holder, ui, failed } = useRoom("Number box and two slates", load, `${shown} ${online.room?.people.length} ${helpOpen} ${over}`);
+  const { room, view: holder, ui, failed } = useRoom("dead-and-wounded", "Number box and two slates", load, `${shown} ${online.room?.people.length} ${helpOpen} ${over}`);
 
   useLayoutEffect(() => {
     if (!room) return;
@@ -98,6 +99,7 @@ export function DeadAndWounded() {
 function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; begin: (match: State) => void; looks: () => void; helpOpen: boolean; openHelp: (open: boolean) => void }) {
   const [against, setAgainst] = useState<"computer" | "online" | "friend">("computer");
   const [name, setName, clean] = useName();
+  const offline = useOffline();
   const [level, setLevel] = useState<Level>("normal");
   const [length, setLength] = useState(4);
   const [saved, setSaved] = useState<State>();
@@ -127,6 +129,7 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
         }}
       >
         <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", "Friend online"], ["friend", "Friend, one screen"]]} value={against} change={setAgainst} />
+        {against === "online" && offline && <NeedsInternet />}
         {against === "online" && <NameField name={name} change={setName} />}
         {against === "computer" && <Choice name="level" label="Computer's skill" options={[["easy", "Easy"], ["normal", "Normal"], ["sharp", "Sharp"]]} value={level} change={setLevel} />}
         <Choice name="length" label="Digits" options={[[3, "3, quick"], [4, "4, classic"]]} value={length} change={setLength} />
@@ -138,7 +141,7 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
             <p>If the number is 4072 and you guess 4720, you get 1 dead (the 4) and 3 wounded.</p>
           </div>
         </details>
-        <button className="main" type="submit" disabled={against === "online" && (!clean || online.busy)}>
+        <button className="main" type="submit" disabled={against === "online" && (offline || !clean || online.busy)}>
           {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
         </button>
         {online.problem && <p role="alert">{online.problem}</p>}

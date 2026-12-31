@@ -5,7 +5,7 @@ import { newTally, result } from "../src/ludo/tally.ts";
 import { levelOf, newProfile, pointsFor, reward } from "../src/profile.ts";
 
 test("the music loops cleanly and never clips", () => {
-  const { rate, base, lively } = compose();
+  const { rate, base, lively } = compose("ludo");
   for (const track of [base, lively]) {
     for (const side of track) {
       let [peak, power, jump] = [0, 0, 0];

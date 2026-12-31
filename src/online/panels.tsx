@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { titleOf } from "../games.ts";
+import { useOffline } from "../offline.tsx";
 import { IconButton } from "../ui/parts.tsx";
 import { findRoom, savedName } from "./connection.ts";
 import { cleanCode, cleanName, codeLength, patience, phrases } from "./messages.ts";
 import type { Online } from "./use-online.ts";
 
-const names = { ludo: "Ludo", "dead-and-wounded": "Dead and Wounded" };
-
 export function CodeForm({ children }: { children?: ReactNode }) {
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const offline = useOffline();
   const go = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -31,9 +32,9 @@ export function CodeForm({ children }: { children?: ReactNode }) {
       <label htmlFor="code">{children ?? "Have a code?"}</label>
       <div>
         <input id="code" value={code} onChange={(event) => setCode(cleanCode(event.target.value))} placeholder="ABCDE" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-        <button type="submit" disabled={busy || code.length !== codeLength}>Join</button>
+        <button type="submit" disabled={busy || offline || code.length !== codeLength}>Join</button>
       </div>
-      {problem && <p role="alert">{problem}</p>}
+      {offline ? <p>You&apos;re offline. Joining a friend needs the internet.</p> : problem && <p role="alert">{problem}</p>}
     </form>
   );
 }
@@ -53,12 +54,14 @@ export function NameField({ name, change }: { name: string; change: (name: strin
   );
 }
 
+export const NeedsInternet = () => <p role="alert">You&apos;re offline. Playing friends online needs the internet, but the computer and one screen still work.</p>;
+
 export function Invite({ online }: { online: Online }) {
   const [name, setName, clean] = useName();
   return (
     <section className="welcome">
       <Link className="brand" href="/">Revel</Link>
-      <h1>{names[online.game]}</h1>
+      <h1>{titleOf(online.game)}</h1>
       <p>You&apos;re invited to room <b className="roomcode">{online.invite}</b></p>
       <form
         onSubmit={(event) => {
@@ -83,7 +86,7 @@ export function Lobby({ online }: { online: Online }) {
   const share = async () => {
     const url = `${location.origin}${location.pathname}#${code}`;
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-      await navigator.share({ title: `${names[online.game]} on Revel`, text: `Join my ${names[online.game]} game on Revel. The code is ${code}.`, url }).catch(() => {});
+      await navigator.share({ title: `${titleOf(online.game)} on Revel`, text: `Join my ${titleOf(online.game)} game on Revel. The code is ${code}.`, url }).catch(() => {});
       return;
     }
     await navigator.clipboard.writeText(url).then(() => setCopied(true), () => {});
@@ -91,7 +94,7 @@ export function Lobby({ online }: { online: Online }) {
   const enough = people.length >= fewest;
   return (
     <section className="welcome">
-      <h1>{names[online.game]}</h1>
+      <h1>{titleOf(online.game)}</h1>
       <p>Send your friends the link, or read them the code.</p>
       <p className="bigcode" aria-label={`Room code ${code.split("").join(" ")}`}>{[...code].map((letter, i) => <span key={i}>{letter}</span>)}</p>
       <form onSubmit={(event) => event.preventDefault()}>

@@ -6,6 +6,10 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- Three new games: Four in a row, Snakes and ladders, and Liar's dice.
+- A different song for each game.
+- Playing without internet after the first visit, and adding Revel to a home screen.
+- A new homepage with a picture for each game, filters, unfinished games and a surprise button.
 - Online play with friends by link or code, for both games, with reconnecting and a computer that covers for anyone who leaves.
 - Dead and Wounded in 3D: hide a number and crack the other one, against the computer or a friend.
 - Ludo in 3D, against the computer or with friends on one screen.

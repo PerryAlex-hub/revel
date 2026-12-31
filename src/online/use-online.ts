@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { GameName } from "../games.ts";
 import { Connection, keepName, keepRoom, openRoom, savedName, savedRoom } from "./connection.ts";
 import { Feed, type Link } from "./link.ts";
-import { type FromServer, type GameName, isRoomCode, phrases, type RoomView } from "./messages.ts";
+import { type FromServer, isRoomCode, phrases, type RoomView } from "./messages.ts";
 
 export type Wear<Event, State> = { state: (state: State, seat: number) => State; event?: (event: Event, seat: number) => Event; place?: (at: number, seat: number) => number };
 export type Match<Action, Event, State> = { state: State; link: Link<Action, Event, State> };

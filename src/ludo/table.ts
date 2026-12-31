@@ -2,7 +2,6 @@ import {
   CircleGeometry,
   Color,
   InstancedMesh,
-  LatheGeometry,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -11,7 +10,6 @@ import {
   Quaternion,
   type Raycaster,
   RingGeometry,
-  Vector2,
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -19,6 +17,7 @@ import { colours } from "../palette.ts";
 import type { Cloth, Finish } from "../profile.ts";
 import { Dice, trayRadius } from "../stage/dice.ts";
 import { easeInOut, easeOut, type Stage, calm } from "../stage/stage.ts";
+import { pawnGeometry, tray } from "../stage/pieces.ts";
 import { floor, Scenery } from "../stage/scenery.ts";
 import { shadowTexture, woodTexture } from "../stage/textures.ts";
 import { boardTextures } from "./board.ts";
@@ -29,16 +28,6 @@ const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 
 const upright = new Quaternion();
 const one = new Vector3(1, 1, 1);
 type Seed = { colour: number; seed: number; position: Vector3; scale: number };
-
-function seedGeometry() {
-  const outline = [[0, 0], [0.36, 0], [0.4, 0.05], [0.4, 0.12], [0.34, 0.18], [0.25, 0.27], [0.18, 0.42], [0.145, 0.58], [0.16, 0.63], [0.21, 0.66], [0.21, 0.7], [0.15, 0.74]];
-  const points = outline.map(([x, y]) => new Vector2(x, y));
-  for (let i = 0; i <= 9; i++) {
-    const angle = -0.95 + (i / 9) * (Math.PI / 2 + 0.95);
-    points.push(new Vector2(Math.max(0, Math.cos(angle) * 0.235), 0.93 + Math.sin(angle) * 0.235));
-  }
-  return new LatheGeometry(points, 28);
-}
 
 export class Table {
   readonly dice: Dice;
@@ -81,14 +70,11 @@ export class Table {
       add(new Mesh(new RoundedBoxGeometry(width, 0.72, depth, 3, 0.14), wood), [x, -0.1, z], { casts: true });
     }
 
-    const rim = [[trayRadius + 0.36, 0], [trayRadius + 0.42, 0.42], [trayRadius + 0.3, 0.55], [trayRadius + 0.1, 0.55], [trayRadius, 0.42], [trayRadius, 0.1]];
-    this.tray.push(
-      add(new Mesh(new LatheGeometry(rim.map(([x, y]) => new Vector2(x, y)), 64), wood), [0, floor, 0], { casts: true }),
-      add(new Mesh(new CircleGeometry(trayRadius + 0.05, 48), new MeshStandardMaterial({ color: "#5f2417", roughness: 0.98 })), [0, floor + 0.1, 0], { lie: true }),
-    );
+    this.tray.push(...tray(wood));
+    stage.scene.add(...this.tray);
     this.dice = new Dice(stage);
 
-    this.mesh = new InstancedMesh(seedGeometry(), this.glaze, 16);
+    this.mesh = new InstancedMesh(pawnGeometry(), this.glaze, 16);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     const glow = new MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
     this.rings = new InstancedMesh(new RingGeometry(0.44, 0.53, 40), glow, 16);

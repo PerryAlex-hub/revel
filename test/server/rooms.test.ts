@@ -5,6 +5,10 @@ import { chooseGuess } from "../../src/dead-and-wounded/bot.ts";
 import type { State as Codes } from "../../src/dead-and-wounded/rules.ts";
 import { chooseMove } from "../../src/ludo/bot.ts";
 import type { State as Board } from "../../src/ludo/rules.ts";
+import { chooseColumn } from "../../src/four-in-a-row/bot.ts";
+import type { State as Grid } from "../../src/four-in-a-row/rules.ts";
+import { decide } from "../../src/liars-dice/bot.ts";
+import type { State as Cups } from "../../src/liars-dice/rules.ts";
 import type { FromClient, FromServer, RoomView } from "../../src/online/messages.ts";
 
 const port = 5190 + Math.floor(Math.random() * 5);
@@ -66,7 +70,7 @@ class Visitor {
 
   get now() {
     const last = this.heard.findLast((message) => message.kind === "event" || message.kind === "room")!;
-    return last as { count: number; state: Board | Codes; waiting: number[] };
+    return last as { count: number; state: Board | Codes | Grid | Cups; waiting: number[] };
   }
 
   refused() {
@@ -158,6 +162,35 @@ test("two people play Dead and Wounded, and secrets stay on the server", async (
   b.send({ kind: "again" });
   await a.until(() => a.room!.match === 2);
 });
+
+const moves = {
+  "four-in-a-row": (state: Grid) => ({ kind: "drop", column: chooseColumn(state, "easy", Math.random) }),
+  "snakes-and-ladders": () => ({ kind: "roll" }),
+  "liars-dice": (state: Cups) => decide(state, state.turn, Math.random),
+};
+
+for (const [game, choose] of Object.entries(moves)) {
+  test(`two people finish a whole game of ${game}`, async () => {
+    const { code, a, b, mine, yours } = await started(game, { each: 3 });
+    const players = [a, b];
+    const sent = [0, 0];
+    for (let count = 0; players[0].now.waiting.length > 0; count++) {
+      const turn = players[0].now.waiting[0];
+      if (++sent[turn] % 50 === 0) {
+        players[turn].close();
+        players[turn] = new Visitor(code, "", [mine, yours][turn]);
+        await players[turn].until(() => players[turn].room);
+      }
+      const player = players[turn];
+      await player.until(() => player.now.count === count);
+      if (game === "liars-dice") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cups).dice[1 - i].every((value) => value === 0)));
+      player.send({ kind: "act", count, action: choose(player.now.state as never) as never });
+      await Promise.all(players.map((each) => each.until(() => each.now.count === count + 1)));
+    }
+    assert.equal(players[0].now.state.phase, "over");
+    assert.deepEqual(players[0].now.state, players[1].now.state);
+  });
+}
 
 test("someone who drops out can come back to the same seat and game", async () => {
   const { code, a, b, yours } = await started("dead-and-wounded");
