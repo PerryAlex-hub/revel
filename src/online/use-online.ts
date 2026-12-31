@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Connection, keepName, openRoom } from "./connection.ts";
+import { Connection, keepName, keepRoom, openRoom, savedName, savedRoom } from "./connection.ts";
 import { Feed, type Link } from "./link.ts";
 import { type FromServer, type GameName, isRoomCode, phrases, type RoomView } from "./messages.ts";
 
@@ -81,12 +81,14 @@ export function useOnline<Action, Event, State>(game: GameName, wear: Wear<Event
           }
           seat = message.seat;
           mark(message.code);
+          keepRoom(message.code);
           setBusy(false);
           setBroken(false);
           setRoom(message);
           if (!message.state || (message.match === last.match && message.count === last.count)) return;
           last = { match: message.match, count: message.count };
           feed = new Feed((action) => live.send({ kind: "act", count: last.count, action }));
+          live.pace(true);
           setMatch({ state: wear.state(message.state as State, seat), link: feed });
         }
       };
@@ -94,6 +96,11 @@ export function useOnline<Action, Event, State>(game: GameName, wear: Wear<Event
     },
     [game, reset, shout, wear],
   );
+
+  useEffect(() => {
+    const code = location.hash.slice(1).toUpperCase();
+    if (isRoomCode(code) && savedRoom() === code) join(code, savedName());
+  }, [join]);
 
   const create = async (options: object, name: string) => {
     setProblem("");
@@ -109,6 +116,7 @@ export function useOnline<Action, Event, State>(game: GameName, wear: Wear<Event
   const leave = () => {
     connection.current?.send({ kind: "leave" });
     reset();
+    keepRoom("");
     mark("");
     setInvite("");
     setProblem("");
