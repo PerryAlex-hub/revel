@@ -13,6 +13,8 @@
 .play a:hover { border-color: #fff; }
 
 .page { max-width: 1180px; margin: 0 auto; padding: 56px 20px 72px; display: grid; gap: 80px; }
+.join { display: grid; gap: 22px; }
+.join > div > p { margin-top: 10px; max-width: 40ch; color: #cfd5ea; font-size: 17px; }
 .page h2 { font-size: clamp(30px, 5vw, 44px); line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
 .page ul { list-style: none; }
 .games { display: grid; gap: 40px; margin-top: 26px; }
@@ -46,6 +48,7 @@
   .play { justify-items: start; }
   .page, .footer { max-width: none; padding-inline: clamp(28px, 5vw, 80px); }
   .games { grid-template-columns: 1fr 1fr; gap: 32px; }
+  .join { grid-template-columns: 1.4fr 1fr; align-items: end; }
   .next { grid-template-columns: 1.4fr 1fr 1fr; }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
