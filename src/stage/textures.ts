@@ -1,15 +1,8 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
 import { colours, indigo } from "../palette.ts";
+import { random } from "./random.ts";
 
 export type Draw = CanvasRenderingContext2D;
-
-export function random(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 48271) % 2147483647;
-    return state / 2147483647;
-  };
-}
 
 export function canvas(pixels: number, draw: (context: Draw, pixels: number) => void): HTMLCanvasElement {
   const element = document.createElement("canvas");

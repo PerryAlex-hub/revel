@@ -39,7 +39,7 @@ export class Stage {
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   onPoint: (hits?: Raycaster) => void = () => {};
   onTap: (hits: Raycaster) => void = () => {};
-  onLayout: (portrait: boolean) => void = () => {};
+  onLayout: (portrait: boolean, shape: number) => void = () => {};
   private readonly running = new Set<Running>();
   private readonly raycaster = new Raycaster();
   private readonly canvas: HTMLCanvasElement;
@@ -290,7 +290,8 @@ export class Stage {
     const resting = portrait ? 1.16 : 0.95;
     if (this.tilt === this.resting) this.tilt = resting;
     this.resting = resting;
-    this.onLayout(portrait);
+    const { top, right, bottom, left } = this.insets;
+    this.onLayout(portrait, (width - left - right) / Math.max(1, height - top - bottom));
     this.frame();
     this.renderer.shadowMap.needsUpdate = this.stale;
     this.stale = this.dirty = false;

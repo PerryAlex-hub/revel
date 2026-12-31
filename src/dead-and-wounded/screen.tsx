@@ -1,0 +1,208 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { loadProfile } from "../profile.ts";
+import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
+import { Room, useRoom } from "../ui/room.tsx";
+import type { View } from "./game.ts";
+import { type Level, newGame, type State } from "./rules.ts";
+import { savedGame } from "./save.ts";
+
+const load = () => import("./game.ts").then(({ Game }) => Game);
+const secure = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+const demo: State = {
+  players: [
+    { name: "You", secret: [4, 0, 7, 2], guesses: [{ code: [1, 2, 3, 4], dead: 0, wounded: 2 }, { code: [4, 2, 5, 6], dead: 1, wounded: 1 }] },
+    { name: "Zainab", secret: [8, 1, 5, 3], guesses: [{ code: [9, 0, 2, 7], dead: 1, wounded: 2 }] },
+  ],
+  length: 4,
+  turn: 0,
+  starter: 0,
+  phase: "guess",
+};
+
+export function DeadAndWounded() {
+  const [screen, setScreen] = useState<"start" | "looks" | "game">("start");
+  const [match, setMatch] = useState<State>();
+  const [view, setView] = useState<View>();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { shout, shouts } = useShouts();
+  const over = screen === "game" && view?.state.phase === "over";
+  const { room, view: holder, ui, failed } = useRoom("Number box and two slates", load, `${screen} ${helpOpen} ${over}`);
+
+  useLayoutEffect(() => {
+    if (!room) return;
+    const { stage, game } = room;
+    void stage.look(stage.resting);
+    if (!match) {
+      game.preview(demo, [4, 0, 2, 9]);
+      return;
+    }
+    [game.onChange, game.onShout] = [setView, shout];
+    game.start(match);
+    return () => game.stop();
+  }, [room, match, shout]);
+
+  const begin = (next: State) => {
+    setView(undefined);
+    setMatch(next);
+    setScreen("game");
+  };
+  const leave = () => {
+    setMatch(undefined);
+    setScreen("start");
+  };
+
+  return (
+    <Room view={holder} ui={ui} ready={Boolean(room)} failed={failed} screen={screen === "game" ? "pad" : "start"} over={over}>
+      {screen === "start" && <Start begin={begin} looks={() => setScreen("looks")} helpOpen={helpOpen} openHelp={setHelpOpen} />}
+      {screen === "looks" && <Looks dress={() => room?.game.dress()} done={() => setScreen("start")} pieces="Number wheels" />}
+      {screen === "game" && (
+        <>
+          <TableControls stage={room?.stage} leave={leave} />
+          {view && <Playing view={view} game={room?.game} />}
+          {shouts}
+          {over && <Finished view={view!} begin={begin} leave={leave} />}
+        </>
+      )}
+    </Room>
+  );
+}
+
+function Start({ begin, looks, helpOpen, openHelp }: { begin: (match: State) => void; looks: () => void; helpOpen: boolean; openHelp: (open: boolean) => void }) {
+  const [against, setAgainst] = useState<"computer" | "friend">("computer");
+  const [level, setLevel] = useState<Level>("normal");
+  const [length, setLength] = useState(4);
+  const [saved, setSaved] = useState<State>();
+  const [points, setPoints] = useState<number>();
+
+  useEffect(() => {
+    setSaved(savedGame());
+    const { played, points: earned } = loadProfile();
+    if (played > 0) setPoints(earned);
+  }, []);
+
+  return (
+    <section className="welcome">
+      <Link className="brand" href="/">Revel</Link>
+      <h1>Dead and Wounded</h1>
+      <p>Hide a number. Crack theirs before they crack yours.</p>
+      {points !== undefined && <LevelBar points={points} />}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const players = against === "computer" ? [{ name: "You" }, { name: "Zainab", bot: level }] : [{ name: "Player 1" }, { name: "Player 2" }];
+          begin(newGame(players, length, secure));
+        }}
+      >
+        <Choice name="against" label="Play with" options={[["computer", "Computer"], ["friend", "A friend, one screen"]]} value={against} change={setAgainst} />
+        {against === "computer" && <Choice name="level" label="Computer's skill" options={[["easy", "Easy"], ["normal", "Normal"], ["sharp", "Sharp"]]} value={level} change={setLevel} />}
+        <Choice name="length" label="Digits" options={[[3, "3, quick"], [4, "4, classic"]]} value={length} change={setLength} />
+        <details open={helpOpen} onToggle={(event) => openHelp(event.currentTarget.open)}>
+          <summary>How to play</summary>
+          <div className="help">
+            <p>Each player hides a number with no digit repeated, then you take turns to guess.</p>
+            <p><b className="dead">Dead</b> is a right digit in the right place. <b className="wounded">Wounded</b> is a right digit in the wrong place.</p>
+            <p>If the number is 4072 and you guess 4720, you get 1 dead (the 4) and 3 wounded.</p>
+          </div>
+        </details>
+        <button className="main" type="submit">{saved ? "Start a new game" : "Start playing"}</button>
+        {saved && <button type="button" onClick={() => begin(saved)}>Continue last game</button>}
+        <button type="button" onClick={looks}>Change cloth and wheels</button>
+      </form>
+    </section>
+  );
+}
+
+type Controls = { press(digit: number): void; rub(): void; fill(): void; submit(): void };
+
+function Playing({ view: { state, entry, busy, said }, game }: { view: View; game?: Controls }) {
+  const [crossing, setCrossing] = useState(false);
+  const [crossed, setCrossed] = useState<number[]>([]);
+  const { players, turn, phase, length } = state;
+  const [player, other] = [players[turn], players[1 - turn]];
+  const solo = players.some(({ bot }) => bot);
+  const secret = phase === "secret";
+  const over = phase === "over";
+  const full = !entry.includes(undefined);
+
+  useEffect(() => {
+    if (busy) return;
+    const type = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (/^[0-9]$/.test(event.key)) game?.press(Number(event.key));
+      else if (event.key === "Backspace") game?.rub();
+      else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) game?.submit();
+    };
+    addEventListener("keydown", type);
+    return () => removeEventListener("keydown", type);
+  }, [busy, game]);
+
+  const prompt = () => {
+    if (busy) return said || (player.bot ? `${player.name} is guessing your number` : "");
+    if (secret) return solo ? "Pick your secret number" : `${player.name}, pick a secret number. ${other.name}, look away!`;
+    if (crossing) return "Tap digits you have ruled out";
+    return solo ? `Guess ${other.name}'s number` : `${player.name}, guess ${other.name}'s number`;
+  };
+  const tap = (digit: number) => {
+    if (crossing) setCrossed(crossed.includes(digit) ? crossed.filter((other) => other !== digit) : [...crossed, digit]);
+    else game?.press(digit);
+  };
+
+  return (
+    <>
+      <People
+        turn={over || secret ? undefined : turn}
+        seats={players.map(({ name, guesses }) => ({
+          name,
+          score: String(guesses.length),
+          about: guesses.length === 1 ? "guess" : "guesses",
+          done: Math.max(0, ...guesses.map(({ dead }) => dead)) / length,
+        }))}
+      />
+      <div className="actions pad">
+        <p className="said" role="status">{prompt()}</p>
+        <div className="keys" role="group" aria-label="Digits">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((digit) => (
+            <button
+              key={digit}
+              type="button"
+              data-crossed={(!secret && crossed.includes(digit)) || undefined}
+              aria-label={!secret && crossed.includes(digit) ? `${digit}, ruled out` : String(digit)}
+              disabled={busy || (!crossing && (full || entry.includes(digit)))}
+              onClick={() => tap(digit)}
+            >
+              {digit}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          {secret ? (
+            <button type="button" disabled={busy} onClick={() => game?.fill()}>Pick for me</button>
+          ) : (
+            solo && <button type="button" aria-pressed={crossing} disabled={busy} onClick={() => setCrossing(!crossing)}>Rule out</button>
+          )}
+          <button type="button" disabled={busy || entry.every((digit) => digit === undefined)} onClick={() => game?.rub()}>Delete</button>
+          <button className="main" type="button" disabled={busy || !full} onClick={() => { setCrossing(false); game?.submit(); }}>{secret ? "Lock it in" : "Guess"}</button>
+        </div>
+      </div>
+      <ul className="unseen">
+        {players.flatMap(({ name, guesses }) => guesses.map(({ code, dead, wounded }) => <li key={`${name} ${code.join("")}`}>{name}: {code.join(" ")}, {dead} dead, {wounded} wounded</li>))}
+      </ul>
+    </>
+  );
+}
+
+function Finished({ view: { state, reward }, begin, leave }: { view: View; begin: (match: State) => void; leave: () => void }) {
+  const { players, turn, length, starter } = state;
+  const [winner, loser] = [players[turn], players[1 - turn]];
+  const tries = `${winner.guesses.length} ${winner.guesses.length === 1 ? "guess" : "guesses"}`;
+  const note = winner.bot ? `${winner.name}'s number was ${winner.secret.join("")}.` : `${loser.name}'s number was ${loser.secret.join("")}. ${winner.name} got it in ${tries}.`;
+  return (
+    <Over title={winner.name === "You" ? "You cracked it!" : `${winner.name} cracked it`} note={note} reward={reward}>
+      <button className="main" type="button" onClick={() => begin(newGame(players, length, secure, 1 - starter))}>Play again</button>
+      <button type="button" onClick={leave}>Change the game</button>
+    </Over>
+  );
+}

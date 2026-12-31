@@ -81,7 +81,7 @@ export function Room({ view, ui, ready, failed, screen, over, children }: RoomPr
   return (
     <div className="room">
       <div className="view" ref={view} />
-      {!ready && screen === "game" && !failed && <p className="loading">Setting the table</p>}
+      {!ready && screen !== "start" && !failed && <p className="loading">Setting the table</p>}
       <main className="ui" ref={ui} data-screen={screen} data-over={over || undefined}>
         {children}
       </main>
