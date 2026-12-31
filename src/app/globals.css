@@ -199,7 +199,7 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   .ui { --top: 76px; --bottom: 116px; --left: 24px; --right: 24px; }
   .ui[data-screen="start"] { --top: 32px; --bottom: 32px; --left: 430px; --right: 24px; }
-  .welcome { inset: 0 auto 0 0; width: 400px; max-height: none; display: grid; align-content: safe center; padding: 32px; border-radius: 0; }
+  .welcome { inset: 0 auto 0 0; width: 400px; max-height: none; display: grid; align-content: safe center; padding: 72px 32px 32px; border-radius: 0; }
   .welcome h1 { font-size: 52px; }
   .notice { top: 66px; }
   .phrases { right: 0; }
@@ -231,6 +231,7 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .ui { --top: 12px; --bottom: 12px; --left: 128px; --right: 174px; }
   .ui[data-screen="start"] { --left: 372px; --right: 12px; --top: 12px; --bottom: 12px; }
   .welcome { inset: 0 auto 0 0; width: 360px; max-height: none; border-radius: 0; padding: 16px 20px; }
+  .welcome .back { position: sticky; top: 0; left: 0; margin-bottom: 10px; }
   .welcome h1 { font-size: 30px; }
   .welcome form { gap: 9px; margin-top: 10px; }
   .ui header { right: auto; flex-direction: column; }
