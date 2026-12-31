@@ -14,6 +14,10 @@ export const badges: Record<string, { name: string; how: string }> = {
   line: { name: "Straight line", how: "Beat the sharp computer at Four in a row" },
   climber: { name: "Snake charmer", how: "Win Snakes and ladders without a single bite" },
   liar: { name: "Straight face", how: "Win Liar's dice with 3 or more dice left" },
+  clean: { name: "Clean hands", how: "Win Last Card while a rival still holds 5 cards" },
+  speller: { name: "Word detective", how: "Find a word with 2 wrong letters or fewer" },
+  badge: { name: "Long arm of the law", how: "Catch the thief within 3 nights" },
+  shadow: { name: "Shadow", how: "Get away from the police on every night" },
   streak: { name: "On fire", how: "Win 3 games in a row" },
 };
 

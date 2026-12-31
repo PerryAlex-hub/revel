@@ -6,7 +6,7 @@
 
 ![A Ludo board and a wooden box with number wheels, on an indigo adire cloth](docs/table.jpg)
 
-> Status: early development. Five games work, against the computer, with friends online, or with friends on one screen.
+> Status: early development. Eight games work, against the computer, with friends online, or with friends on one screen.
 
 **Play it at [revel.ifechinwokedi.workers.dev](https://revel.ifechinwokedi.workers.dev/).**
 
@@ -17,6 +17,9 @@
 | Four in a row | 1 to 2 | Drop your discs and line up four |
 | Snakes and ladders | 1 to 4 | Climb the ladders, dodge the snakes, and get to 100 first |
 | Liar's dice | 1 to 4 | Hide your dice, raise the bid, and catch whoever is lying |
+| Last Card | 1 to 4 | Match the shape or the number, and empty your hand first |
+| Guess My Word | 1 to 2 | Hide a word, and find your rival's letter by letter |
+| Police and Thief | 1 to 2 | Sneak from house to house at night, or hunt the one who does |
 
 ## Play without internet
 
@@ -29,7 +32,7 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 - Every game can be played online.
 - If you lose connection, or close the page by mistake, open the link again to get your seat back.
 - If someone leaves, you choose: let the computer play for them, or end the game.
-- The server rolls the dice and checks every move. It never sends your secret number to the other player before the game ends, or your dice before somebody calls "Liar!".
+- The server rolls the dice and checks every move. It never sends the other players your secret number or word before the game ends, your cards, your dice before somebody calls "Liar!", or the thief's hiding place before the round ends.
 - There is no free chat, only a few ready-made phrases. A room is deleted about a day after its last move.
 
 ## Ludo
@@ -64,6 +67,21 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 - Call "Liar!" and every cup is lifted. Whoever was wrong loses a die.
 - Choose three or five dice each, and whether 1s count as any number.
 - On one screen, the dice stay covered until you pass the phone on.
+
+## Last Card
+
+- A card game with its own cards: five shapes, the numbers 1 to 10, and four masks that go on anything.
+- 1 plays again, 2 makes the next person pick two, 5 skips a turn, and 7 sends everyone else to the pack.
+
+## Guess My Word
+
+- Hide any word of five, six or seven letters, or let the game pick one for you.
+- A right letter turns over every copy of it and lets you guess again. The computer has three levels.
+
+## Police and Thief
+
+- The thief moves one house a night, unseen. The police search one house a night, and learn how far away the thief is and how old any footprints are.
+- Then you swap, and whoever stayed free for more nights wins. At the end of each round you see the path the thief took.
 
 ## Run it
 
@@ -107,7 +125,7 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/ludo/rules.ts` | The rules, with no graphics, so the browser and the server share them |
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
-| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice` | The same parts for each of the other games |
+| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice`, `src/last-card`, `src/guess-my-word`, `src/police-and-thief` | The same parts for each of the other games |
 | `src/games.ts` | The list of games, which the homepage and the server both read |
 | `src/play` | The start screen and turn loop that the newer games share |
 | `src/online` | Rooms, messages and the connection for online play |

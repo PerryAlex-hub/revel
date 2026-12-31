@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { effects, isOn, setOn } from "../audio/sound.ts";
 import { badges, cloths, finishes, levelOf, loadProfile, pointsFor, type Profile, type Reward, saveProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
 
 const icons = {
+  back: "M19 12H5M11 5l-7 7 7 7",
   left: "M4 11a8 8 0 1 1 2.4 6.7M4 4v7h7",
   right: "M20 11a8 8 0 1 0-2.4 6.7M20 4v7h-7",
   plus: "M12 5v14M5 12h14",
@@ -27,6 +29,15 @@ export function IconButton({ icon, label, press, pressed, expanded }: { icon: ke
   );
 }
 
+export const Back = () => (
+  <Link className="back" href="/">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={icons.back} />
+    </svg>
+    All games
+  </Link>
+);
+
 function SoundButton({ channel, label }: { channel: "music" | "effects"; label: string }) {
   const [on, change] = useState(() => isOn(channel));
   const press = () => {
@@ -40,7 +51,12 @@ export function TableControls({ stage, leave, children }: { stage?: Stage; leave
   return (
     <>
       <header>
-        <button type="button" onClick={leave}>Leave</button>
+        <button type="button" className="back" onClick={leave}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={icons.back} />
+          </svg>
+          Leave
+        </button>
         <div className="tools">
           {children}
           <IconButton icon="top" label="See from above" press={() => void stage?.look(stage.tilt > 1.4 ? stage.resting : 1.5)} />

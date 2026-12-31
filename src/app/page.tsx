@@ -28,11 +28,9 @@ export default function Home() {
       </section>
       <main className={styles.page}>
         <Shelf />
-        <p className={styles.soon}>Coming next: a shapes and numbers card game, Guess my word, and Police and thief.</p>
       </main>
       <footer className={styles.footer}>
         <OfflineNote />
-        <p>Revel is free and open source. <a href="https://github.com/PerryAlex-hub/revel">See the code on GitHub</a></p>
       </footer>
     </>
   );

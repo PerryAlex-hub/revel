@@ -1,4 +1,4 @@
-import { effects, liven } from "../audio/sound.ts";
+import { effects, knock, liven } from "../audio/sound.ts";
 import type { GameName } from "../games.ts";
 import type { Link, Sent } from "../online/link.ts";
 import type { Table } from "../online/table.ts";
@@ -7,7 +7,7 @@ import type { Shout } from "../ui/parts.tsx";
 import { save } from "./save.ts";
 import type { Base } from "./seated.ts";
 
-export type View<State> = { state: State; busy: boolean; said: string; reward?: Reward; covered?: boolean };
+export type View<State> = { state: State; busy: boolean; said: string; reward?: Reward; covered?: boolean; card?: number };
 
 export const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 export const secure = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -19,6 +19,7 @@ export abstract class Loop<State extends Base, Action, Event> {
   protected state!: State;
   protected said = "";
   protected busy = false;
+  protected covered = false;
   protected link?: Link<Action, Event, State>;
   protected answer?: (action: Action) => void;
   private reward?: Reward;
@@ -34,6 +35,7 @@ export abstract class Loop<State extends Base, Action, Event> {
   protected abstract calm(): void;
   protected frame(_over: boolean) {}
   protected ready(_state: State) {}
+  protected uncover() {}
   protected tense(_state: State) {
     return false;
   }
@@ -67,12 +69,24 @@ export abstract class Loop<State extends Base, Action, Event> {
     return Boolean(this.answer) && !this.busy;
   }
 
-  protected get people() {
-    return this.state.players.filter(({ bot }) => !bot).length;
+  protected get shared() {
+    return this.state.players.filter(({ bot }) => !bot).length > 1;
+  }
+
+  protected front({ players, turn }: State) {
+    return this.shared ? turn : players.findIndex(({ bot }) => !bot);
+  }
+
+  peek() {
+    if (!this.covered) return;
+    this.covered = false;
+    knock(0.4, 0.6);
+    this.uncover();
+    this.show();
   }
 
   protected show(more: Partial<View<State>> = {}) {
-    this.onChange({ state: this.state, busy: this.busy || !this.answer, said: this.said, reward: this.reward, ...more });
+    this.onChange({ state: this.state, busy: this.busy || !this.answer, said: this.said, reward: this.reward, covered: this.covered, ...more });
   }
 
   protected speak(player: number, lines: string[]) {

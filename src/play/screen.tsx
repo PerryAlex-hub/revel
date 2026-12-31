@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { type GameName, titleOf } from "../games.ts";
 import type { Link as Line } from "../online/link.ts";
@@ -9,7 +8,7 @@ import { type Online, place, useOnline, type Wear } from "../online/use-online.t
 import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
-import { Choice, LevelBar, Looks, Over, type Shout, TableControls, useShouts } from "../ui/parts.tsx";
+import { Back, Choice, LevelBar, Looks, Over, type Shout, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./loop.ts";
 import { savedGame } from "./save.ts";
@@ -139,7 +138,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
 
     return (
       <section className="welcome">
-        <Link className="brand" href="/">Revel</Link>
+        <Back />
         <h1>{titleOf(kit.id)}</h1>
         <p>{kit.line}</p>
         {points !== undefined && <LevelBar points={points} />}

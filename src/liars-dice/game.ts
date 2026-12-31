@@ -17,7 +17,6 @@ export class Game extends Loop<State, Action, Event> {
   protected readonly name = "liars-dice";
   protected readonly rules = rules;
   private readonly table: Table;
-  private covered = false;
 
   constructor(stage: Stage) {
     super();
@@ -34,14 +33,6 @@ export class Game extends Loop<State, Action, Event> {
     this.table.show(state, 0, [0]);
   }
 
-  private get shared() {
-    return this.people > 1;
-  }
-
-  private front({ players, turn }: State) {
-    return this.shared ? turn : players.findIndex(({ bot }) => !bot);
-  }
-
   protected arrange(state: State) {
     const front = this.front(state);
     this.covered = this.shared && state.phase !== "over";
@@ -54,16 +45,8 @@ export class Game extends Loop<State, Action, Event> {
     this.table.show(state, state.turn, []);
   }
 
-  peek() {
-    if (!this.covered) return;
-    this.covered = false;
-    knock(0.4, 0.6);
+  protected uncover() {
     void this.table.lift(this.state.turn, true);
-    this.show();
-  }
-
-  protected show() {
-    super.show({ covered: this.covered });
   }
 
   protected calm() {
