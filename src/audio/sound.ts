@@ -188,6 +188,16 @@ export const effects = {
     knock(0.5, 0.7);
     tone(494, { long: 0.16, loud: 0.14, type: "triangle" });
   },
+  card: () => {
+    knock(0.35, 2.4);
+    tone(260, { to: 190, long: 0.07, loud: 0.1, type: "triangle" });
+  },
+  flip: () => {
+    knock(0.5, 1.4);
+    tone(587, { long: 0.14, loud: 0.14 });
+  },
+  step: () => knock(0.3, 0.35 + Math.random() * 0.15),
+  whistle: () => [0, 0.16, 0.32].forEach((wait) => tone(2100, { to: 2350, wait, long: 0.14, loud: 0.12 })),
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {
     tone(note(i), { wait: at * 0.12, long: at === 7 ? 1.2 : 0.35, loud: 0.26, type: "triangle" });

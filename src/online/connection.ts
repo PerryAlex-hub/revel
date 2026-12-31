@@ -85,7 +85,7 @@ export class Connection {
 
   pace(playing: boolean) {
     clearInterval(this.beat);
-    this.beat = setInterval(() => document.hidden || this.check(), playing ? 15_000 : 4000);
+    this.beat = setInterval(() => document.hidden || this.ping(), playing ? 15_000 : 4000);
   }
 
   open() {
@@ -102,6 +102,7 @@ export class Connection {
     socket.onmessage = ({ data }) => {
       clearTimeout(this.doubt);
       this.doubt = undefined;
+      if (data === "pong") return;
       const message = JSON.parse(data) as FromServer;
       if (message.kind === "refused" && message.final) this.close();
       this.onMessage(message);
@@ -116,7 +117,13 @@ export class Connection {
     this.retry = setTimeout(() => this.open(), Math.min(8000, 400 * 2 ** this.tries++));
   }
 
-  private check(patience = 4000) {
+  private ping() {
+    if (this.socket?.readyState !== WebSocket.OPEN) return this.check(4000);
+    this.socket.send("ping");
+    this.expect(4000);
+  }
+
+  private check(patience: number) {
     if (this.socket?.readyState === WebSocket.OPEN) this.send({ kind: "look" }, patience);
     else if (this.socket?.readyState !== WebSocket.CONNECTING) this.open();
   }

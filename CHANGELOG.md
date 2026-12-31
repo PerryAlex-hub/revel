@@ -6,7 +6,8 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
-- Three new games: Four in a row, Snakes and ladders, and Liar's dice.
+- Six new games: Four in a row, Snakes and ladders, Liar's dice, Last Card, Guess My Word, and Police and Thief.
+- A clear way back to all games from every start screen.
 - A different song for each game.
 - Playing without internet after the first visit, and adding Revel to a home screen.
 - A new homepage with a picture for each game, filters, unfinished games and a surprise button.
