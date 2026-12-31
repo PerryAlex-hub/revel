@@ -122,6 +122,7 @@ export function startScreen(root: HTMLElement, resume: State | undefined, action
     make(
       "section",
       { class: "welcome" },
+      make("p", { class: "brand" }, "Revel"),
       make("h1", {}, "Ludo"),
       make("p", {}, "Pull up a chair. The board is ready."),
       profile.played > 0 && levelBar(profile.points),

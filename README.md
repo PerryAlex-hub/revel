@@ -1,4 +1,6 @@
-# Compound
+# Revel
+
+[![CI](https://github.com/PerryAlex-hub/revel/actions/workflows/ci.yml/badge.svg)](https://github.com/PerryAlex-hub/revel/actions/workflows/ci.yml)
 
 **Free 3D games to play in your browser.** No sign-up and nothing to install.
 
@@ -21,8 +23,8 @@
 You need [Node 22.18 or newer](https://nodejs.org).
 
 ```sh
-git clone https://github.com/PerryAlex-hub/compound
-cd compound
+git clone https://github.com/PerryAlex-hub/revel
+cd revel
 npm install
 npm run dev
 ```
