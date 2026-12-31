@@ -67,7 +67,7 @@ export function grain(context: Draw, n: number, base: string, dark: string, ligh
   context.globalAlpha = 1;
 }
 
-export const woodTexture = () => texture(canvas(512, (context, n) => grain(context, n, "#6d3d20", "#1f0d05", "#c08350", 620, 11)));
+export const woodTexture = (base = "#6d3d20", dark = "#1f0d05", light = "#c08350") => texture(canvas(512, (context, n) => grain(context, n, base, dark, light, 620, 11)));
 
 function adire(context: Draw, n: number, ground: string, line: string) {
   const next = random(29);

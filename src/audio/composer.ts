@@ -1,14 +1,17 @@
+import { type Drum, type Lead, songs } from "./songs.ts";
+import type { GameName } from "../games.ts";
+
 type Track = [left: Float32Array, right: Float32Array];
 export type Song = { rate: number; base: Track; lively: Track };
 
-const beat = 60 / 104;
-const step = beat / 4;
 const steps = 128;
 const tail = 2;
 
 const pitch = (note: number) => 440 * 2 ** ((note - 69) / 12);
 
-export function compose(rate = 32000): Song {
+export function compose(name: GameName, rate = 32000): Song {
+  const score = songs[name];
+  const step = 15 / score.tempo;
   const length = Math.round(steps * step * rate);
   const whole = length + tail * rate;
   const layer = (): Track => [new Float32Array(whole), new Float32Array(whole)];
@@ -16,7 +19,7 @@ export function compose(rate = 32000): Song {
   const noise = () => ((seed = (seed * 48271) % 2147483647), (seed / 2147483647) * 2 - 1);
 
   const put = ([left, right]: Track, at: number, sound: Float32Array, volume: number, pan = 0) => {
-    const start = Math.round(at * step * rate);
+    const start = Math.round((at + (at % 4 === 2 ? score.swing * 2 : at % 2 === 1 ? score.swing : 0)) * step * rate);
     const [l, r] = [volume * Math.cos(((pan + 1) * Math.PI) / 4), volume * Math.sin(((pan + 1) * Math.PI) / 4)];
     for (let i = 0; i < sound.length && start + i < whole; i++) {
       left[start + i] += sound[i] * l;
@@ -63,37 +66,57 @@ export function compose(rate = 32000): Song {
   };
   const bell = (f: number) => make(0.25, (t) => (Math.sin(f * 6.283 * t) + Math.sin(f * 1.51 * 6.283 * t) * 0.6) * Math.exp(-19 * t));
 
+  const marimba = (note: number) => {
+    const f = pitch(note) * Math.PI * 2;
+    return make(0.6, (t) => (Math.sin(f * t) * Math.exp(-9 * t) + Math.sin(f * 4 * t) * 0.3 * Math.exp(-30 * t)) * Math.min(1, t * 500));
+  };
+  const vibes = (note: number) => {
+    const f = pitch(note) * Math.PI * 2;
+    return make(1.9, (t) => (Math.sin(f * t) + Math.sin(f * 4 * t) * 0.14 * Math.exp(-9 * t)) * Math.exp(-2.1 * t) * (1 - 0.22 * Math.sin(t * 31)) * Math.min(1, t * 260) * Math.min(1, (1.9 - t) * 8));
+  };
+  const flute = (note: number) => {
+    const f = pitch(note) * Math.PI * 2;
+    let breath = 0;
+    return make(0.3, (t) => {
+      breath += (noise() - breath) * 0.25;
+      const bend = f * t + Math.sin(t * 34) * 0.12;
+      return (Math.sin(bend) + Math.sin(bend * 2) * 0.24 + breath * 0.16) * Math.min(1, t * 55) * Math.min(1, (0.3 - t) * 11);
+    });
+  };
+  const voices: Record<Lead, (note: number) => Float32Array> = { kalimba, marimba, vibes, flute };
+
   const base = layer();
   const lively = layer();
-  const chords = [[55, 59, 62, 67], [52, 55, 59, 64], [48, 52, 55, 60], [50, 54, 57, 62]];
-  const picking = [[0, 0], [3, 2], [4, 1], [6, 3], [8, 2], [10, 1], [11, 3], [14, 2]];
-  const kick = drum(130, 48, 34, 9);
-  const low = drum(190, 150, 20, 15);
-  const high = drum(290, 235, 20, 19);
-  const block = bell(1080);
-
-  for (let bar = 0; bar < 8; bar++) {
-    const chord = chords[bar % 4];
-    const at = bar * 16;
-    for (const [when, tone] of picking) {
-      put(base, at + when, string(chord[tone] + 12, 0.75, 0.42), when % 8 === 0 ? 0.3 : 0.23, -0.35);
-      if (when % 4 !== 0) put(base, at + when + 1, string(chord[(tone + 2) % 4] + 12, 0.5, 0.5), 0.12, 0.45);
+  const kit: Record<Drum, [hit: (loud: boolean) => Float32Array, strong: number, soft: number, pan: number]> = {
+    kick: [() => drum(130, 48, 34, 9), 0.5, 0.3, 0],
+    low: [() => drum(190, 150, 20, 15), 0.24, 0.17, -0.2],
+    high: [() => drum(290, 235, 20, 19), 0.2, 0.15, -0.2],
+    block: [() => bell(1080), 0.07, 0.05, 0.3],
+    shaker: [(loud) => hiss(loud ? 45 : 90), 0.1, 0.045, 0.15],
+    clap: [(loud) => hiss(loud ? 28 : 42), 0.24, 0.15, 0.1],
+    bell: [(loud) => bell(loud ? 620 : 830), 0.13, 0.1, 0.5],
+    squeeze: [(loud) => drum(loud ? 150 : 270, loud ? 270 : 150, 9, 7), 0.3, 0.24, -0.45],
+  };
+  const beat = (track: Track, parts: Partial<Record<Drum, string>>, at: number) => {
+    for (const [name, line] of Object.entries(parts)) {
+      const [hit, strong, soft, pan] = kit[name as Drum];
+      [...line].forEach((mark, i) => mark !== "." && put(track, at + i, hit(mark === "X"), mark === "X" ? strong : soft, pan));
     }
-    for (const [when, note] of [[0, chord[0] - 12], [6, chord[0] - 12], [8, chord[2] - 12], [14, chord[0]]]) put(base, at + when, bass(note), 0.42);
-    for (const when of [0, 8]) put(base, at + when, kick, 0.5);
-    for (const when of [0, 3, 6, 10, 12]) put(base, at + when, block, 0.07, 0.3);
-    for (let i = 0; i < 16; i++) put(base, at + i, hiss(i % 4 === 2 ? 45 : 90), i % 4 === 2 ? 0.1 : 0.045, 0.15);
-    for (const [when, sound, volume] of [[2, high, 0.15], [3, high, 0.2], [7, low, 0.25], [10, high, 0.16], [11, high, 0.2], [15, low, 0.2]] as const) put(base, at + when, sound, volume, -0.2);
-    for (const when of [0, 3, 4, 7, 8, 10, 12, 14]) put(lively, at + when, bell(when % 4 === 0 ? 620 : 830), 0.13, 0.5);
-    for (const [when, from, to] of [[2, 150, 260], [5, 250, 160], [10, 160, 300], [13, 280, 150]]) put(lively, at + when, drum(from, to, 9, 7), 0.3, -0.45);
-    put(lively, at + 4, hiss(28), 0.24);
-    put(lively, at + 12, hiss(28), 0.24);
+  };
+
+  const { lift, long, dull, loud } = score.pick;
+  for (let bar = 0; bar < 8; bar++) {
+    const chord = score.chords[bar % score.chords.length];
+    const at = bar * 16;
+    for (const [when, tone] of score.picking) {
+      put(base, at + when, string(chord[tone] + lift, long, dull), when % 8 === 0 ? loud * 1.2 : loud, -0.35);
+      if (when % 4 !== 0) put(base, at + when + 1, string(chord[(tone + 2) % 4] + lift, long * 0.66, dull + 0.08), loud * 0.45, 0.45);
+    }
+    for (const [when, tone, shift] of score.bass) put(base, at + when, bass(chord[tone] + shift), 0.42);
+    beat(base, score.drums, at);
+    beat(lively, score.lively, at);
   }
-  const tune = [
-    [0, 79], [3, 78], [6, 74], [10, 71], [14, 74], [18, 76], [22, 74], [26, 71], [32, 72], [35, 76], [38, 79], [42, 76], [46, 74], [50, 74], [52, 76], [54, 78], [58, 74],
-    [64, 83], [67, 81], [70, 79], [74, 78], [78, 79], [82, 76], [86, 79], [90, 76], [96, 76], [99, 74], [102, 72], [106, 71], [110, 72], [114, 74], [118, 78], [122, 81], [126, 78],
-  ];
-  for (const [when, note] of tune) put(base, when, kalimba(note), 0.2, 0.2);
+  for (const [when, note] of score.tune) put(base, when, voices[score.lead](note), score.loud, 0.2);
 
   const finish = (track: Track): Track => {
     const looped = track.map((side) => {

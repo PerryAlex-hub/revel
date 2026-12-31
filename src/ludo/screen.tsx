@@ -44,7 +44,7 @@ export function Ludo() {
   const online = useOnline<Action, Event, State>("ludo", wear, shout);
   const shown = place(online) ?? screen;
   const over = shown === "game" && view?.state.phase === "over";
-  const { room, view: holder, ui, failed } = useRoom("Ludo board", load, `${shown} ${online.room?.people.length} ${rulesOpen} ${over}`);
+  const { room, view: holder, ui, failed } = useRoom("ludo", "Ludo board", load, `${shown} ${online.room?.people.length} ${rulesOpen} ${over}`);
 
   useLayoutEffect(() => {
     if (!room) return;

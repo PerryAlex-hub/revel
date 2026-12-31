@@ -1,13 +1,14 @@
 "use client";
 
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { effects, quiet, wake } from "../audio/sound.ts";
+import { effects, quiet, tune, wake } from "../audio/sound.ts";
+import type { GameName } from "../games.ts";
 import type { Stage } from "../stage/stage.ts";
 
 type Playable = { stop(): void; dress(): void };
 type Open<G> = { stage: Stage; game: G };
 
-export function useRoom<G extends Playable>(name: string, load: () => Promise<new (stage: Stage) => G>, layout: string) {
+export function useRoom<G extends Playable>(game: GameName, name: string, load: () => Promise<new (stage: Stage) => G>, layout: string) {
   const view = useRef<HTMLDivElement>(null);
   const ui = useRef<HTMLElement>(null);
   const [room, setRoom] = useState<Open<G>>();
@@ -62,6 +63,7 @@ export function useRoom<G extends Playable>(name: string, load: () => Promise<ne
   }, [room, layout]);
 
   useEffect(() => {
+    tune(game);
     const leaving = new AbortController();
     const { signal } = leaving;
     for (const press of ["pointerup", "keydown"]) addEventListener(press, wake, { signal });
@@ -70,7 +72,7 @@ export function useRoom<G extends Playable>(name: string, load: () => Promise<ne
       leaving.abort();
       quiet();
     };
-  }, []);
+  }, [game]);
 
   return { room, view, ui, failed };
 }

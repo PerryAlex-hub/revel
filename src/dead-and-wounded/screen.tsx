@@ -44,7 +44,7 @@ export function DeadAndWounded() {
   const online = useOnline<Action, Event, State>("dead-and-wounded", wear, shout);
   const shown = place(online) ?? screen;
   const over = shown === "game" && view?.state.phase === "over";
-  const { room, view: holder, ui, failed } = useRoom("Number box and two slates", load, `${shown} ${online.room?.people.length} ${helpOpen} ${over}`);
+  const { room, view: holder, ui, failed } = useRoom("dead-and-wounded", "Number box and two slates", load, `${shown} ${online.room?.people.length} ${helpOpen} ${over}`);
 
   useLayoutEffect(() => {
     if (!room) return;

@@ -5,9 +5,9 @@ import { throwDice, trayRadius, width, type Throw } from "./throw.ts";
 import { diceTextures } from "./textures.ts";
 
 export const faces = [3, 4, 1, 6, 2, 5] as const;
-const axes = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, -1, 0), new Vector3(0, 0, 1), new Vector3(0, 0, -1)];
+export const axes = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, -1, 0), new Vector3(0, 0, 1), new Vector3(0, 0, -1)];
 
-function diceGeometry() {
+export function diceGeometry() {
   const geometry = new RoundedBoxGeometry(width, width, width, 3, width * 0.17);
   const uv = geometry.attributes.uv;
   geometry.groups.forEach(({ start, count }, face) => {

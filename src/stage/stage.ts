@@ -35,6 +35,8 @@ export class Stage {
   yaw = 0;
   tilt = 0.95;
   resting = 0.95;
+  rests: [portrait: number, landscape: number] = [1.16, 0.95];
+  readonly lamp = new DirectionalLight("#ffd39a", 3.3);
   points: Vector3[] = [];
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   onPoint: (hits?: Raycaster) => void = () => {};
@@ -116,7 +118,7 @@ export class Stage {
     this.scene.environmentIntensity = 0.5;
     generator.dispose();
 
-    const lamp = new DirectionalLight("#ffd39a", 3.3);
+    const { lamp } = this;
     lamp.position.set(-14, 21, -11);
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(2048, 2048);
@@ -287,7 +289,7 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     const portrait = width < height * 1.05;
-    const resting = portrait ? 1.16 : 0.95;
+    const resting = this.rests[portrait ? 0 : 1];
     if (this.tilt === this.resting) this.tilt = resting;
     this.resting = resting;
     const { top, right, bottom, left } = this.insets;
