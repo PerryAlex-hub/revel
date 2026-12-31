@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compose } from "../src/audio/composer.ts";
-import { levelOf, newProfile, newTally, pointsFor, reward } from "../src/profile.ts";
+import { newTally, result } from "../src/ludo/tally.ts";
+import { levelOf, newProfile, pointsFor, reward } from "../src/profile.ts";
 
 test("the music loops cleanly and never clips", () => {
   const { rate, base, lively } = compose();
@@ -28,11 +29,11 @@ test("levels need more points each time", () => {
 });
 
 test("winning gives points, badges and unlocks, once each", () => {
-  const first = reward(newProfile(), { ...newTally(), knockOuts: 3, home: 8 }, true, 1);
+  const first = reward(newProfile(), result({ ...newTally(), knockOuts: 3, home: 8 }, true, 1));
   assert.equal(first.reward.points, 119);
   assert.deepEqual(first.reward.badges, ["first", "hunter", "untouched"]);
   assert.deepEqual(first.reward.unlocked, ["Clay", "Satin"]);
-  const second = reward(first.profile, { ...newTally(), knockOuts: 3 }, false, 1);
+  const second = reward(first.profile, result({ ...newTally(), knockOuts: 3 }, false, 1));
   assert.deepEqual(second.reward.badges, []);
   assert.equal(second.profile.streak, 0);
   assert.equal(second.profile.wins, 1);

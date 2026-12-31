@@ -16,16 +16,15 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { colours } from "../palette.ts";
-import type { cloths, finishes } from "../profile.ts";
-import { Confetti } from "../stage/confetti.ts";
+import type { Cloth, Finish } from "../profile.ts";
 import { Dice, trayRadius } from "../stage/dice.ts";
 import { easeInOut, easeOut, type Stage, calm } from "../stage/stage.ts";
-import { cup, lantern, plate } from "../stage/props.ts";
-import { boardTextures, clothTexture, clothWeave, duskTexture, shadowTexture, woodTexture } from "../stage/textures.ts";
+import { floor, Scenery } from "../stage/scenery.ts";
+import { shadowTexture, woodTexture } from "../stage/textures.ts";
+import { boardTextures } from "./board.ts";
 import { cellOf, home, yard } from "./layout.ts";
 import type { Move, State } from "./rules.ts";
 
-const floor = -0.8;
 const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 const upright = new Quaternion();
 const one = new Vector3(1, 1, 1);
@@ -52,19 +51,16 @@ export class Table {
   private moves: Move[] = [];
   private focused?: Move;
   private readonly tray: Mesh[] = [];
-  private readonly cloth = new MeshStandardMaterial({ normalMap: clothWeave(), roughness: 0.95 });
-  private readonly dusk = new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
+  readonly scenery: Scenery;
   private readonly glaze = new MeshStandardMaterial({ roughness: 0.2, envMapIntensity: 1.25 });
-  private readonly props = { lantern: lantern(), cup: cup(), plate: plate() };
-  private readonly confetti: Confetti;
   private movable: Seed[] = [];
-  private party?: ReturnType<typeof setInterval>;
   private nudge?: ReturnType<typeof setInterval>;
   private portrait = false;
   private closeUp = false;
 
   constructor(stage: Stage) {
     this.stage = stage;
+    this.scenery = new Scenery(stage);
     const add = (mesh: Mesh, [x, y, z]: number[], { casts = false, lie = false } = {}) => {
       mesh.position.set(x, y, z);
       if (lie) mesh.quaternion.copy(flat);
@@ -75,11 +71,8 @@ export class Table {
     };
     const grain = woodTexture();
     const wood = new MeshStandardMaterial({ map: grain, roughness: 0.42 });
-    add(new Mesh(new PlaneGeometry(90, 90), this.cloth), [0, floor, 0], { lie: true });
     const shade = new Mesh(new PlaneGeometry(20.5, 20.5), new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
     add(shade, [0.3, floor + 0.01, 0.4], { lie: true }).receiveShadow = false;
-    const dusk = new Mesh(new PlaneGeometry(90, 90), this.dusk);
-    add(dusk, [2, floor + 0.02, 2], { lie: true }).receiveShadow = false;
     add(new Mesh(new RoundedBoxGeometry(16.1, 0.76, 16.1, 3, 0.16), wood), [0, floor + 0.36, 0], { casts: true });
     const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
     const detail = memory <= 3 ? 2048 : 3072;
@@ -107,9 +100,6 @@ export class Table {
       mesh.count = 0;
       stage.scene.add(mesh);
     }
-    this.confetti = new Confetti(stage);
-    for (const prop of Object.values(this.props)) prop.position.y = floor;
-    stage.scene.add(...Object.values(this.props));
     stage.onLayout = (portrait) => this.layout(portrait);
   }
 
@@ -124,12 +114,10 @@ export class Table {
     for (const mesh of this.tray) mesh.position.set(x, mesh.position.y, z);
     this.dice.centre.set(x, floor + 0.1, z);
     this.dice.place();
-    const spots = portrait ? { lantern: [-5.6, -11.6], plate: [0.2, -11.4], cup: [5.4, -11.5] } : { lantern: [-11.6, -5.5], plate: [-11.4, 0.6], cup: [12.4, -7.2] };
-    for (const [name, [px, pz]] of Object.entries(spots)) {
-      const prop = this.props[name as keyof typeof this.props];
-      prop.position.set(px, floor, pz);
-      prop.rotation.y = portrait ? 0.5 : -0.4;
-    }
+    this.scenery.place(
+      portrait ? { lantern: [-5.6, -11.6], plate: [0.2, -11.4], cup: [5.4, -11.5] } : { lantern: [-11.6, -5.5], plate: [-11.4, 0.6], cup: [12.4, -7.2] },
+      portrait ? 0.5 : -0.4,
+    );
     const reach = trayRadius + 0.5;
     this.stage.points = [
       [-8.2, 0, -8.2], [8.2, 0, -8.2], [-8.2, 0, 8.2], [8.2, 0, 8.2], [-6, 1.3, -6.5], [6, 1.3, -6.5],
@@ -137,42 +125,14 @@ export class Table {
     ].map(([px, py, pz]) => new Vector3(px, py, pz));
   }
 
-  dress(cloth: (typeof cloths)[number], finish: (typeof finishes)[number]) {
-    this.cloth.map?.dispose();
-    this.dusk.map?.dispose();
-    this.cloth.map = clothTexture(cloth.ground, cloth.line);
-    this.dusk.map = duskTexture(cloth.night);
-    this.cloth.needsUpdate = this.dusk.needsUpdate = true;
+  dress(cloth: Cloth, finish: Finish) {
     Object.assign(this.glaze, { roughness: finish.roughness, metalness: finish.metalness });
-    this.stage.mood(cloth.night);
-    this.stage.redraw(true);
+    this.scenery.dress(cloth);
   }
 
-  cheer(colour: number, power: number) {
-    if (calm()) return;
-    const [x, y] = power > 1 ? [7, 7] : cellOf(colour, 1, home);
-    this.confetti.burst(new Vector3(x - 7, 0.5, y - 7), power > 1 ? [...colours.map(({ hex }) => hex), "#fff3d6"] : [colours[colour].hex, "#fff3d6", "#f2b233"], power > 1 ? 130 : 34, power);
-  }
-
-  async celebrate(colour: number) {
-    if (calm()) return;
-    this.cheer(colour, 2.4);
-    clearInterval(this.party);
-    const party = (this.party = setInterval(() => this.cheer(colour, 2.1), 900));
-    let turned = 0;
-    await this.stage.animate(5200, (t) => {
-      if (this.party !== party) return;
-      const turn = easeInOut(t) * Math.PI * 2;
-      this.stage.yaw += turn - turned;
-      turned = turn;
-      this.stage.frame();
-    });
-    clearInterval(party);
-  }
-
-  calmDown() {
-    clearInterval(this.party);
-    this.party = undefined;
+  cheer(colour: number) {
+    const [x, y] = cellOf(colour, 1, home);
+    this.scenery.burst(new Vector3(x - 7, 0.5, y - 7), [colours[colour].hex, "#fff3d6", "#f2b233"], 34);
   }
 
   show(state: State) {
@@ -329,7 +289,7 @@ export class Table {
       onStep("knockOut", 0);
       this.stage.shake(0.3);
       const [x, y] = cellOf(colour, seed, land);
-      this.confetti.burst(new Vector3(x - 7, 0.4, y - 7), [...captures.map((one) => colours[one.colour].hex), "#fff3d6"], 40, 0.9);
+      this.scenery.burst(new Vector3(x - 7, 0.4, y - 7), [...captures.map((one) => colours[one.colour].hex), "#fff3d6"], 40, 0.9);
     }
     const sent = captures.map((captured) => {
       const other = this.seeds.find((item) => item.colour === captured.colour && item.seed === captured.seed)!;

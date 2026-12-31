@@ -1,33 +1,17 @@
 import { effects, knock, liven } from "../audio/sound.ts";
-import { cloths, finishes, loadProfile, newTally, type Reward, reward, saveProfile, type Tally } from "../profile.ts";
+import { loadProfile, looks, type Reward, reward, saveProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
 import { chooseMove } from "./bot.ts";
 import { home } from "./layout.ts";
 import { homeCount, legalMoves, type Move, play, roll, type State } from "./rules.ts";
+import { save } from "./save.ts";
 import { Table } from "./table.ts";
+import { newTally, result } from "./tally.ts";
 
 export type View = { state: State; moves: Move[]; die?: number; open: number[]; busy: boolean; rolled: number[]; said: string; reward?: Reward };
 export type Shout = { text: string; big: boolean; by?: number };
 
-const saved = "ludo";
 const wait = (time: number) => new Promise((done) => setTimeout(done, time));
-
-export function savedGame(): State | undefined {
-  try {
-    const state = JSON.parse(localStorage.getItem(saved) ?? "null");
-    return state?.players && state.phase !== "over" ? state : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function savedTally(): Tally {
-  try {
-    return { ...newTally(), ...JSON.parse(localStorage.getItem("ludo-tally") ?? "{}") };
-  } catch {
-    return newTally();
-  }
-}
 
 const talk = {
   knockOut: ["Go and rest small!", "Sorry o!", "You left the door open."],
@@ -35,16 +19,6 @@ const talk = {
   six: ["My hand is hot today!", "Six! Did you see that?"],
   home: ["One more inside!", "Safe at last."],
 };
-
-function save(state: State, tally: Tally) {
-  try {
-    if (state.phase === "over") localStorage.removeItem(saved);
-    else {
-      localStorage.setItem(saved, JSON.stringify(state));
-      localStorage.setItem("ludo-tally", JSON.stringify(tally));
-    }
-  } catch {}
-}
 
 function fairRoll(): number {
   const [byte] = crypto.getRandomValues(new Uint8Array(1));
@@ -81,8 +55,8 @@ export class Game {
   }
 
   dress() {
-    const { cloth, finish } = loadProfile();
-    this.table.dress(cloths.find(({ id }) => id === cloth) ?? cloths[0], finishes.find(({ id }) => id === finish) ?? finishes[0]);
+    const { cloth, finish } = looks();
+    this.table.dress(cloth, finish);
   }
 
   start(state: State, tally = newTally()) {
@@ -106,7 +80,7 @@ export class Game {
     this.round += 1;
     this.answer = undefined;
     this.busy = false;
-    this.table.calmDown();
+    this.table.scenery.calmDown();
     liven(false);
   }
 
@@ -172,7 +146,7 @@ export class Game {
     if (move.land === home) {
       if (mine) this.tally.home += 1;
       effects.home();
-      this.table.cheer(move.colour, 1);
+      this.table.cheer(move.colour);
       if (move.captures.length === 0) this.onShout({ text: "Home!", big: true });
       if (move.captures.length === 0) this.speak(turn, "home");
     }
@@ -181,14 +155,14 @@ export class Game {
   private finish() {
     const winner = this.state!.players[this.state!.turn];
     if (this.solo) {
-      const result = reward(loadProfile(), this.tally, !winner.bot, this.state!.players.length - 1);
-      saveProfile(result.profile);
-      this.reward = result.reward;
+      const earned = reward(loadProfile(), result(this.tally, !winner.bot, this.state!.players.length - 1));
+      saveProfile(earned.profile);
+      this.reward = earned.reward;
     }
     if (winner.bot) effects.lose();
     else {
       effects.win();
-      void this.table.celebrate(winner.colours[0]);
+      void this.table.scenery.celebrate();
     }
   }
 
@@ -214,9 +188,9 @@ export class Game {
           this.show();
           await wait(420);
         } else {
-            effects.turn();
-            await this.ask();
-          }
+          effects.turn();
+          await this.ask();
+        }
         if (!live()) return;
         const dice = Array.from({ length: state.rules.dice }, fairRoll);
         this.busy = true;

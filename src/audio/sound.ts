@@ -5,6 +5,7 @@ let context: AudioContext | undefined;
 let song: { base: GainNode; lively: GainNode } | undefined;
 let asked = false;
 let lifted = false;
+let away = true;
 const volume: Record<Channel, GainNode | undefined> = { music: undefined, effects: undefined };
 const level: Record<Channel, number> = { music: 0.32, effects: 0.8 };
 const on: Record<Channel, boolean> = { music: read("music"), effects: read("effects") };
@@ -29,6 +30,7 @@ export function setOn(channel: Channel, value: boolean) {
 }
 
 export function wake() {
+  away = false;
   if (!context) {
     context = new AudioContext();
     const guard = context.createDynamicsCompressor();
@@ -39,10 +41,15 @@ export function wake() {
       gain.connect(guard);
       volume[channel] = gain;
     }
-    document.addEventListener("visibilitychange", () => void (document.hidden ? context!.suspend() : context!.resume()));
+    document.addEventListener("visibilitychange", () => void (document.hidden || away ? context!.suspend() : context!.resume()));
   }
   if (context.state === "suspended" && !document.hidden) void context.resume();
   if (on.music && !asked) loadMusic();
+}
+
+export function quiet() {
+  away = true;
+  void context?.suspend();
 }
 
 function loadMusic() {
@@ -61,21 +68,21 @@ function loadMusic() {
 }
 
 function begin(data: Song) {
-    const start = context!.currentTime + 0.1;
-    const play = (track: Song["base"], loud: number) => {
-      const buffer = context!.createBuffer(2, track[0].length, data.rate);
-      track.forEach((side, i) => buffer.copyToChannel(side as Float32Array<ArrayBuffer>, i));
-      const source = context!.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context!.createGain();
-      gain.gain.value = 0;
-      gain.gain.setTargetAtTime(loud, start, 0.8);
-      source.connect(gain).connect(volume.music!);
-      source.start(start);
-      return gain;
-    };
-    song = { base: play(data.base, 1), lively: play(data.lively, lifted ? 0.7 : 0) };
+  const start = context!.currentTime + 0.1;
+  const play = (track: Song["base"], loud: number) => {
+    const buffer = context!.createBuffer(2, track[0].length, data.rate);
+    track.forEach((side, i) => buffer.copyToChannel(side as Float32Array<ArrayBuffer>, i));
+    const source = context!.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = context!.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(loud, start, 0.8);
+    source.connect(gain).connect(volume.music!);
+    source.start(start);
+    return gain;
+  };
+  song = { base: play(data.base, 1), lively: play(data.lively, lifted ? 0.7 : 0) };
 }
 
 export function liven(value: boolean) {
@@ -135,6 +142,15 @@ export const effects = {
   home: () => [5, 7, 9, 12].forEach((i, at) => tone(note(i), { wait: at * 0.08, long: 0.5, loud: 0.22 })),
   six: () => [4, 5, 7].forEach((i, at) => tone(note(i), { wait: at * 0.06, long: 0.3, loud: 0.2, type: "triangle" })),
   stuck: () => [330, 262].forEach((pitch, at) => tone(pitch, { wait: at * 0.16, long: 0.24, loud: 0.14, type: "triangle" })),
+  dead: () => {
+    knock(0.9, 0.5);
+    tone(523, { long: 0.5, loud: 0.26, type: "triangle" });
+    tone(1046, { long: 0.4, loud: 0.1 });
+  },
+  wounded: () => {
+    knock(0.5, 0.9);
+    tone(392, { to: 370, long: 0.32, loud: 0.2, type: "triangle" });
+  },
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {
     tone(note(i), { wait: at * 0.12, long: at === 7 ? 1.2 : 0.35, loud: 0.26, type: "triangle" });

@@ -14,6 +14,7 @@ import {
   Raycaster,
   Scene,
   SphereGeometry,
+  Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -38,7 +39,7 @@ export class Stage {
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   onPoint: (hits?: Raycaster) => void = () => {};
   onTap: (hits: Raycaster) => void = () => {};
-  onLayout: (portrait: boolean) => void = () => {};
+  onLayout: (portrait: boolean, shape: number) => void = () => {};
   private readonly running = new Set<Running>();
   private readonly raycaster = new Raycaster();
   private readonly canvas: HTMLCanvasElement;
@@ -55,6 +56,11 @@ export class Stage {
   private glide = 0;
   private reach = 50;
   private size = "";
+  private closed = false;
+  private drawn = false;
+  private dirty = false;
+  private readonly leaving = new AbortController();
+  private readonly watcher = new ResizeObserver(() => this.size !== this.measure() && this.resize());
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -68,7 +74,25 @@ export class Stage {
     this.scene.fog = new Fog("#0b1230", 44, 92);
     this.light();
     this.listen();
-    new ResizeObserver(() => this.size !== this.measure() && this.resize()).observe(canvas.parentElement!);
+  }
+
+  dispose() {
+    this.closed = true;
+    this.leaving.abort();
+    this.watcher.disconnect();
+    clearTimeout(this.rest);
+    this.running.clear();
+    this.scene.environment?.dispose();
+    this.scene.traverse((item) => {
+      const { geometry, material } = item as Mesh;
+      geometry?.dispose();
+      for (const one of material ? [material].flat() : []) {
+        for (const value of Object.values(one)) if (value instanceof Texture) value.dispose();
+        one.dispose();
+      }
+    });
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 
   private measure() {
@@ -105,6 +129,7 @@ export class Stage {
 
   private listen() {
     const { canvas, fingers } = this;
+    const { signal } = this.leaving;
     let travelled = 0;
     const spread = () => {
       const [a, b] = [...fingers.values()];
@@ -169,10 +194,10 @@ export class Stage {
       event.preventDefault();
       this.zoomTo(this.zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * (event.ctrlKey ? 0.012 : 0.004)), event.clientX, event.clientY);
       this.frame();
-    }, { passive: false });
-    document.addEventListener("wheel", (event) => event.ctrlKey && event.preventDefault(), { passive: false });
-    document.addEventListener("gesturestart", (event) => event.preventDefault());
-    document.addEventListener("visibilitychange", () => this.redraw());
+    }, { passive: false, signal });
+    document.addEventListener("wheel", (event) => event.ctrlKey && event.preventDefault(), { passive: false, signal });
+    document.addEventListener("gesturestart", (event) => event.preventDefault(), { signal });
+    document.addEventListener("visibilitychange", () => this.redraw(), { signal });
   }
 
   private async coast() {
@@ -256,7 +281,8 @@ export class Stage {
     if (width === 0 || height === 0) return;
     const pixels = matchMedia("(pointer: coarse)").matches ? 3.2e6 : 6e6;
     this.sharp = Math.max(1, Math.min(Math.max(window.devicePixelRatio, 2), 3, Math.sqrt(pixels / (width * height))));
-    this.renderer.setPixelRatio(this.size ? Math.min(this.moving, this.sharp) : 1);
+    const { drawn } = this;
+    this.renderer.setPixelRatio(drawn ? Math.min(this.moving, this.sharp) : 1);
     this.size = this.measure();
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -264,9 +290,18 @@ export class Stage {
     const resting = portrait ? 1.16 : 0.95;
     if (this.tilt === this.resting) this.tilt = resting;
     this.resting = resting;
-    this.onLayout(portrait);
+    const { top, right, bottom, left } = this.insets;
+    this.onLayout(portrait, (width - left - right) / Math.max(1, height - top - bottom));
     this.frame();
+    this.renderer.shadowMap.needsUpdate = this.stale;
+    this.stale = this.dirty = false;
     this.renderer.render(this.scene, this.camera);
+    clearTimeout(this.rest);
+    this.rest = setTimeout(() => this.settle(), 160);
+    if (drawn) return;
+    this.drawn = true;
+    this.canvas.dataset.drawn = "";
+    this.watcher.observe(this.canvas.parentElement!);
   }
 
   frame() {
@@ -307,6 +342,7 @@ export class Stage {
   }
 
   redraw(shadows = false) {
+    this.dirty = true;
     this.stale ||= shadows;
     if (this.queued || document.hidden) return;
     this.queued = true;
@@ -322,6 +358,8 @@ export class Stage {
 
   private tick(time: number) {
     this.queued = false;
+    if (this.closed || (!this.dirty && this.running.size === 0)) return;
+    this.dirty = false;
     const finished: Running[] = [];
     for (const item of this.running) {
       const progress = Math.min(1, Math.max(0, (time - item.start) / item.duration));
@@ -344,7 +382,7 @@ export class Stage {
   }
 
   private settle() {
-    if ([...this.running].some(({ gentle }) => !gentle) || this.fingers.size > 0) return;
+    if (this.renderer.getPixelRatio() === this.sharp || [...this.running].some(({ gentle }) => !gentle) || this.fingers.size > 0) return;
     this.setRatio(this.sharp);
     this.redraw();
   }
