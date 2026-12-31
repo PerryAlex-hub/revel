@@ -1,9 +1,12 @@
+import type { GameName } from "../games.ts";
 import type { Song } from "./composer.ts";
 
 type Channel = "music" | "effects";
 let context: AudioContext | undefined;
-let song: { base: GainNode; lively: GainNode } | undefined;
-let asked = false;
+type Playing = { name: GameName; lively: GainNode; stop: () => void };
+let song: Playing | undefined;
+let wanted: GameName | undefined;
+let asked: GameName | undefined;
 let lifted = false;
 let away = true;
 const volume: Record<Channel, GainNode | undefined> = { music: undefined, effects: undefined };
@@ -44,7 +47,15 @@ export function wake() {
     document.addEventListener("visibilitychange", () => void (document.hidden || away ? context!.suspend() : context!.resume()));
   }
   if (context.state === "suspended" && !document.hidden) void context.resume();
-  if (on.music && !asked) loadMusic();
+  if (on.music && wanted && asked !== wanted) loadMusic(wanted);
+}
+
+export function tune(name: GameName) {
+  wanted = name;
+  if (context && song && song.name !== name) {
+    song.stop();
+    song = undefined;
+  }
 }
 
 export function quiet() {
@@ -52,23 +63,29 @@ export function quiet() {
   void context?.suspend();
 }
 
-function loadMusic() {
-  asked = true;
-  const here = () => void import("./composer.ts").then(({ compose }) => begin(compose()));
+function loadMusic(name: GameName) {
+  asked = name;
+  const ready = (data: Song) => wanted === name && begin(name, data);
+  const here = () => void import("./composer.ts").then(({ compose }) => ready(compose(name)));
   try {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     worker.onerror = here;
     worker.onmessage = ({ data }: MessageEvent<Song>) => {
       worker.terminate();
-      begin(data);
+      ready(data);
     };
+    worker.postMessage(name);
   } catch {
     here();
   }
 }
 
-function begin(data: Song) {
+function begin(name: GameName, data: Song) {
+  song?.stop();
   const start = context!.currentTime + 0.1;
+  const all = context!.createGain();
+  all.connect(volume.music!);
+  const sources: AudioBufferSourceNode[] = [];
   const play = (track: Song["base"], loud: number) => {
     const buffer = context!.createBuffer(2, track[0].length, data.rate);
     track.forEach((side, i) => buffer.copyToChannel(side as Float32Array<ArrayBuffer>, i));
@@ -78,11 +95,19 @@ function begin(data: Song) {
     const gain = context!.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(loud, start, 0.8);
-    source.connect(gain).connect(volume.music!);
+    source.connect(gain).connect(all);
     source.start(start);
+    sources.push(source);
     return gain;
   };
-  song = { base: play(data.base, 1), lively: play(data.lively, lifted ? 0.7 : 0) };
+  play(data.base, 1);
+  const lively = play(data.lively, lifted ? 0.7 : 0);
+  const stop = () => {
+    for (const source of sources) source.stop();
+    all.disconnect();
+    if (asked === name) asked = undefined;
+  };
+  song = { name, lively, stop };
 }
 
 export function liven(value: boolean) {
@@ -150,6 +175,18 @@ export const effects = {
   wounded: () => {
     knock(0.5, 0.9);
     tone(392, { to: 370, long: 0.32, loud: 0.2, type: "triangle" });
+  },
+  climb: () => [0, 1, 2, 3, 4, 5, 7].forEach((i, at) => tone(note(i), { wait: at * 0.09, long: 0.22, loud: 0.22, type: "triangle" })),
+  bite: () => {
+    knock(0.8, 2.6);
+    tone(740, { to: 110, wait: 0.05, long: 0.95, loud: 0.24, type: "triangle" });
+  },
+  rattle: () => {
+    for (let i = 0; i < 9; i++) setTimeout(() => knock(0.25 + Math.random() * 0.35, 1.1 + Math.random()), i * 62 + Math.random() * 30);
+  },
+  bid: () => {
+    knock(0.5, 0.7);
+    tone(494, { long: 0.16, loud: 0.14, type: "triangle" });
   },
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {

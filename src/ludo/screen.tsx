@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { CodeForm, Invite, Lobby, NameField, Notice, Rematch, Say, useName } from "../online/panels.tsx";
+import { CodeForm, Invite, Lobby, NameField, NeedsInternet, Notice, Rematch, Say, useName } from "../online/panels.tsx";
 import { type Online, place, useOnline, type Wear } from "../online/use-online.ts";
 import { colours } from "../palette.ts";
+import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
 import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
@@ -44,7 +45,7 @@ export function Ludo() {
   const online = useOnline<Action, Event, State>("ludo", wear, shout);
   const shown = place(online) ?? screen;
   const over = shown === "game" && view?.state.phase === "over";
-  const { room, view: holder, ui, failed } = useRoom("Ludo board", load, `${shown} ${online.room?.people.length} ${rulesOpen} ${over}`);
+  const { room, view: holder, ui, failed } = useRoom("ludo", "Ludo board", load, `${shown} ${online.room?.people.length} ${rulesOpen} ${over}`);
 
   useLayoutEffect(() => {
     if (!room) return;
@@ -98,6 +99,7 @@ export function Ludo() {
 function Start({ online, begin, looks, rulesOpen, openRules }: { online: Online; begin: (match: Match) => void; looks: () => void; rulesOpen: boolean; openRules: (open: boolean) => void }) {
   const [against, setAgainst] = useState<"computer" | "online" | "friends">("computer");
   const [name, setName, clean] = useName();
+  const offline = useOffline();
   const [count, setCount] = useState(2);
   const [dice, setDice] = useState<1 | 2>(2);
   const [twoHouses, setTwoHouses] = useState(true);
@@ -125,6 +127,7 @@ function Start({ online, begin, looks, rulesOpen, openRules }: { online: Online;
         }}
       >
         <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", "Friends online"], ["friends", "Friends, one screen"]]} value={against} change={setAgainst} />
+        {against === "online" && offline && <NeedsInternet />}
         {against === "online" && <NameField name={name} change={setName} />}
         {against !== "online" && <Choice name="count" label="Players" options={[[2, "2"], [3, "3"], [4, "4"]]} value={count} change={setCount} />}
         <details open={rulesOpen} onToggle={(event) => openRules(event.currentTarget.open)}>
@@ -137,7 +140,7 @@ function Start({ online, begin, looks, rulesOpen, openRules }: { online: Online;
             </label>
           )}
         </details>
-        <button className="main" type="submit" disabled={against === "online" && (!clean || online.busy)}>
+        <button className="main" type="submit" disabled={against === "online" && (offline || !clean || online.busy)}>
           {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
         </button>
         {online.problem && <p role="alert">{online.problem}</p>}

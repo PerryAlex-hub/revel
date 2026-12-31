@@ -1,4 +1,5 @@
-import { cleanCode, type FromClient, type FromServer, type GameName } from "./messages.ts";
+import type { GameName } from "../games.ts";
+import { cleanCode, type FromClient, type FromServer } from "./messages.ts";
 
 const server = process.env.NEXT_PUBLIC_ROOMS || "";
 const off = "Online play isn't switched on here yet.";

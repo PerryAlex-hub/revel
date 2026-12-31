@@ -1,10 +1,20 @@
+import type { GameName } from "../games.ts";
 import { table as deadAndWounded } from "../dead-and-wounded/online.ts";
+import { table as fourInARow } from "../four-in-a-row/online.ts";
+import { table as liarsDice } from "../liars-dice/online.ts";
 import { table as ludo } from "../ludo/online.ts";
-import { cleanName, type GameName, patience, type RoomView } from "./messages.ts";
+import { table as snakesAndLadders } from "../snakes-and-ladders/online.ts";
+import { cleanName, patience, type RoomView } from "./messages.ts";
 import type { Random, Table } from "./table.ts";
 
 type AnyTable = Table<unknown, Record<string, unknown>, unknown, unknown>;
-export const tables = { ludo, "dead-and-wounded": deadAndWounded } as unknown as Record<GameName, AnyTable>;
+export const tables = {
+  ludo,
+  "dead-and-wounded": deadAndWounded,
+  "four-in-a-row": fourInARow,
+  "snakes-and-ladders": snakesAndLadders,
+  "liars-dice": liarsDice,
+} satisfies Record<GameName, unknown> as unknown as Record<GameName, AnyTable>;
 
 export type Seat = { token: string; name: string; covered: boolean; left?: boolean };
 export type Room = {

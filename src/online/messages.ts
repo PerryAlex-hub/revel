@@ -1,4 +1,5 @@
-export type GameName = "ludo" | "dead-and-wounded";
+import type { GameName } from "../games.ts";
+
 export type Person = { name: string; here: boolean; covered: boolean; left: boolean };
 
 export type RoomView = {
@@ -38,4 +39,3 @@ export const newCode = (random: () => number) => Array.from({ length: codeLength
 export const cleanCode = (text: string) => [...text.toUpperCase()].filter((letter) => letters.includes(letter)).join("").slice(0, codeLength);
 export const isRoomCode = (text: string) => text.length === codeLength && cleanCode(text) === text;
 export const cleanName = (text: string) => [...text.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 14).join("").trim();
-export const isGame = (name: unknown): name is GameName => name === "ludo" || name === "dead-and-wounded";

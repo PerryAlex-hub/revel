@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { codeLength, type FromClient, type FromServer, isGame, isRoomCode, newCode, phrases } from "../src/online/messages.ts";
+import { isGame } from "../src/games.ts";
+import { codeLength, type FromClient, type FromServer, isRoomCode, newCode, phrases } from "../src/online/messages.ts";
 import { act, askAgain, begin, cover, finished, leave, newRoom, type Played, playCovered, Refused, type Room, seen, sit, view } from "../src/online/room.ts";
 
 type Env = { ROOMS: DurableObjectNamespace<GameRoom>; ASSETS: Fetcher };

@@ -12,7 +12,7 @@ type Spots = Record<"lantern" | "cup" | "plate", [x: number, z: number]>;
 export class Scenery {
   private readonly stage: Stage;
   private readonly cloth = new MeshStandardMaterial({ normalMap: clothWeave(), roughness: 0.95 });
-  private readonly dusk = new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
+  private readonly dusk = new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false });
   private readonly props: Record<keyof Spots, Group> = { lantern: lantern(), cup: cup(), plate: plate() };
   private readonly confetti: Confetti;
   private party?: ReturnType<typeof setInterval>;
