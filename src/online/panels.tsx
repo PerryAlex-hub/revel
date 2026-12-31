@@ -111,7 +111,7 @@ export function Lobby({ online }: { online: Online }) {
   );
 }
 
-export function Notice({ online }: { online: Online }) {
+export function Notice({ online, leave }: { online: Online; leave: () => void }) {
   const { room, broken } = online;
   const key = room && `${room.match} ${room.count}`;
   const [slow, setSlow] = useState("");
@@ -122,9 +122,22 @@ export function Notice({ online }: { online: Online }) {
   }, [key]);
   if (broken) return <div className="notice" role="status">Connection lost. Trying again.</div>;
   if (!room) return null;
-  const late = room.waiting.find((i) => i !== room.seat && !room.people[i].covered && (!room.people[i].here || slow === key));
-  if (late === undefined) return null;
-  const { name, here } = room.people[late];
+  const { people, seat, waiting } = room;
+  const gone = people.findIndex(({ left, covered }) => left && !covered);
+  if (gone !== -1) {
+    const { name } = people[gone];
+    return (
+      <div className="gone" role="alertdialog" aria-labelledby="gone" aria-describedby="choice">
+        <h2 id="gone">{name} left the game</h2>
+        <p id="choice">The computer can finish the game for {name}, or you can end it here.</p>
+        <button className="main" type="button" autoFocus onClick={() => online.cover(gone)}>Let the computer play</button>
+        <button type="button" onClick={leave}>{people.filter(({ left }) => !left).length > 2 ? "Leave the game" : "End the game"}</button>
+      </div>
+    );
+  }
+  const late = people.findIndex(({ here, covered }, i) => i !== seat && !covered && (!here || (slow === key && waiting.includes(i))));
+  if (late === -1) return null;
+  const { name, here } = people[late];
   return (
     <div className="notice" role="status">
       <span>{here ? `${name} is taking a while` : `${name} lost connection`}</span>

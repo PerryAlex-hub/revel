@@ -28,6 +28,20 @@ export function keepName(name: string) {
   } catch {}
 }
 
+export function savedRoom(): string {
+  try {
+    return sessionStorage.getItem("room") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function keepRoom(code: string) {
+  try {
+    sessionStorage.setItem("room", code);
+  } catch {}
+}
+
 async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   let body: (T & { reason?: string }) | undefined;
   let ok = false;
@@ -55,15 +69,22 @@ export class Connection {
   private socket?: WebSocket;
   private tries = 0;
   private retry?: ReturnType<typeof setTimeout>;
-  private heard = 0;
-  private readonly beat: ReturnType<typeof setInterval>;
+  private doubt?: ReturnType<typeof setTimeout>;
+  private due = 0;
+  private beat?: ReturnType<typeof setInterval>;
 
   constructor(code: string, name: string) {
     [this.code, this.name] = [code, name];
     const { signal } = this.leaving;
-    this.beat = setInterval(() => this.check(), 15_000);
-    document.addEventListener("visibilitychange", () => document.hidden || this.check(), { signal });
-    addEventListener("online", () => this.open(), { signal });
+    this.pace(false);
+    const back = () => document.hidden || this.check(1500);
+    document.addEventListener("visibilitychange", back, { signal });
+    for (const sign of ["pageshow", "focus", "online"]) addEventListener(sign, back, { signal });
+  }
+
+  pace(playing: boolean) {
+    clearInterval(this.beat);
+    this.beat = setInterval(() => document.hidden || this.check(), playing ? 15_000 : 4000);
   }
 
   open() {
@@ -72,14 +93,14 @@ export class Connection {
     this.drop();
     const socket = new WebSocket(`${base().replace(/^http/, "ws")}/rooms/${this.code}`);
     this.socket = socket;
-    this.heard = Date.now();
+    this.expect(9000);
     socket.onopen = () => {
       this.tries = 0;
       this.send({ kind: "hello", token: this.me, name: this.name });
     };
     socket.onmessage = ({ data }) => {
-      this.heard = Date.now();
-      if (data === "pong") return;
+      clearTimeout(this.doubt);
+      this.doubt = undefined;
       const message = JSON.parse(data) as FromServer;
       if (message.kind === "refused" && message.final) this.close();
       this.onMessage(message);
@@ -94,19 +115,32 @@ export class Connection {
     this.retry = setTimeout(() => this.open(), Math.min(8000, 400 * 2 ** this.tries++));
   }
 
-  private check() {
-    if (this.socket?.readyState !== WebSocket.OPEN) return;
-    if (Date.now() - this.heard > 40_000) {
-      this.onBroken(true);
-      this.open();
-    } else this.socket.send("ping");
+  private check(patience = 4000) {
+    if (this.socket?.readyState === WebSocket.OPEN) this.send({ kind: "look" }, patience);
+    else if (this.socket?.readyState !== WebSocket.CONNECTING) this.open();
   }
 
-  send(message: FromClient) {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+  private expect(time: number) {
+    const due = Date.now() + time;
+    if (this.doubt && this.due <= due) return;
+    clearTimeout(this.doubt);
+    this.due = due;
+    this.doubt = setTimeout(() => {
+      this.doubt = undefined;
+      this.onBroken(true);
+      this.open();
+    }, time);
+  }
+
+  send(message: FromClient, patience = 4000) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify(message));
+    this.expect(patience);
   }
 
   private drop() {
+    clearTimeout(this.doubt);
+    this.doubt = undefined;
     if (!this.socket) return;
     this.socket.onclose = this.socket.onmessage = this.socket.onopen = null;
     this.socket.close();

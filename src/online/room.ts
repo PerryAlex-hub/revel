@@ -6,7 +6,7 @@ import type { Random, Table } from "./table.ts";
 type AnyTable = Table<unknown, Record<string, unknown>, unknown, unknown>;
 export const tables = { ludo, "dead-and-wounded": deadAndWounded } as unknown as Record<GameName, AnyTable>;
 
-export type Seat = { token: string; name: string; covered: boolean };
+export type Seat = { token: string; name: string; covered: boolean; left?: boolean };
 export type Room = {
   code: string;
   game: GameName;
@@ -27,7 +27,7 @@ export const newRoom = (code: string, game: GameName, options: Record<string, un
 export function sit(room: Room, token: string, name: string): number {
   const old = room.seats.findIndex((seat) => seat.token === token);
   if (old !== -1) {
-    room.seats[old].covered = false;
+    room.seats[old].covered = room.seats[old].left = false;
     return old;
   }
   if (room.state) throw new Refused("This game has already started.");
@@ -41,9 +41,11 @@ export function sit(room: Room, token: string, name: string): number {
 
 export function begin(room: Room, random: Random, now: number) {
   const table = tables[room.game];
+  room.seats = room.seats.filter(({ left }) => !left);
   if (room.seats.length < table.seats[0]) throw new Refused("Wait for someone to join.");
   const names = room.seats.map(({ name }) => name);
   room.state = table.begin(names, room.options, room.match % names.length, random);
+  for (const seat of room.seats) seat.covered = false;
   Object.assign(room, { match: room.match + 1, count: 0, since: now, again: [] });
 }
 
@@ -58,8 +60,8 @@ export function act(room: Room, who: number, count: number, action: unknown, ran
 }
 
 export function cover(room: Room, who: number, here: boolean, now: number) {
-  if (!room.state || !tables[room.game].waiting(room.state).includes(who)) return false;
-  if (here && now - room.since < patience) return false;
+  if (!room.state || finished(room)) return false;
+  if (here && (!waiting(room).includes(who) || now - room.since < patience)) return false;
   room.seats[who].covered = true;
   return true;
 }
@@ -75,11 +77,14 @@ export function playCovered(room: Room, random: Random, now: number): Played | u
 export function askAgain(room: Room, who: number, here: boolean[], random: Random, now: number) {
   if (!finished(room)) return;
   if (!room.again.includes(who)) room.again.push(who);
-  if (room.seats.every((_, i) => !here[i] || room.again.includes(i)) && room.again.length > 0) begin(room, random, now);
+  const staying = room.seats.flatMap((_, i) => (here[i] ? [i] : []));
+  if (staying.length < tables[room.game].seats[0] || !staying.every((i) => room.again.includes(i))) return;
+  for (const [i, seat] of room.seats.entries()) seat.left ||= !here[i];
+  begin(room, random, now);
 }
 
 export function leave(room: Room, who: number) {
-  if (room.state) room.seats[who].covered = true;
+  if (room.state) room.seats[who].left = true;
   else room.seats.splice(who, 1);
 }
 
@@ -88,6 +93,6 @@ export const seen = (room: Room, state: unknown, who: number) => tables[room.gam
 export function view(room: Room, who: number, here: boolean[]): RoomView {
   const { code, game, options, seats, match, count, again } = room;
   const [fewest, most] = tables[game].seats;
-  const people = seats.map(({ name, covered }, i) => ({ name, covered, here: here[i] }));
+  const people = seats.map(({ name, covered, left = false }, i) => ({ name, covered, left, here: here[i] }));
   return { kind: "room", code, game, options, seat: who, people, fewest, most, match, count, again, waiting: waiting(room), state: room.state && seen(room, room.state, who) };
 }

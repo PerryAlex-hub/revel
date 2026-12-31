@@ -12,7 +12,7 @@ const site = `http://127.0.0.1:${port}`;
 let server: ChildProcess;
 
 before(async () => {
-  server = spawn("node", ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port), "--persist-to", `.wrangler/test-${port}`], { stdio: "ignore", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+  server = spawn("node", ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port), "--inspector-port", "0", "--persist-to", `.wrangler/test-${port}`], { stdio: "ignore", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   for (let i = 0; i < 150; i++) {
     if (await fetch(`${site}/rooms/ABCDE`).then(({ status }) => status === 404, () => false)) return;
     await new Promise((done) => setTimeout(done, 200));
@@ -176,11 +176,14 @@ test("someone who drops out can come back to the same seat and game", async () =
   assert.equal(twice.room!.people[1].here, true);
 });
 
-test("the computer plays on when someone leaves, and a stranger can't get in", async () => {
+test("the computer plays on only after someone asks it to, and a stranger can't get in", async () => {
   const { code, a, b } = await started("ludo", { dice: 1 });
   const stranger = new Visitor(code, "Chidi");
   assert.match(JSON.stringify(await stranger.refused()), /started/);
   b.send({ kind: "leave" });
+  await a.until(() => a.room!.people[1].left);
+  assert.equal(a.room!.people[1].covered, false);
+  a.send({ kind: "cover", seat: 1 });
   await a.until(() => a.room!.people[1].covered);
   for (let i = 0; i < 12; i++) {
     await a.until(() => a.now.waiting[0] === 0);
@@ -203,6 +206,25 @@ test("the next person can start the game when the first one leaves the lobby", a
   b.send({ kind: "start" });
   await c.until(() => c.room?.match === 1);
   assert.equal(c.room!.seat, 1);
+});
+
+test("anyone can ask to see the room again, and a rematch goes on without people who left", async () => {
+  const { code, a, b } = await pair("dead-and-wounded", { length: 3 });
+  const before = a.heard.length;
+  a.send({ kind: "look" });
+  await a.until(() => a.heard.length > before && a.room!.people.length === 2);
+  a.send({ kind: "start" });
+  await b.until(() => b.room!.match === 1);
+  b.send({ kind: "leave" });
+  await a.until(() => a.room!.people[1].left);
+  a.send({ kind: "cover", seat: 1 });
+  a.send({ kind: "act", count: 0, action: { kind: "secret", code: [1, 2, 3] } });
+  await a.until(() => a.room!.people[1].covered);
+  a.send({ kind: "again" });
+  a.send({ kind: "look" });
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal(a.room!.match, 1);
+  assert.match(JSON.stringify(await new Visitor(code, "Chidi").refused()), /started/);
 });
 
 test("floods and nonsense are turned away without hurting the room", async () => {

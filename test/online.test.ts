@@ -73,6 +73,10 @@ test("the computer covers for someone who left, but not for someone still thinki
     assert.equal(cover(room, 0, true, 2000), false);
     assert.equal(cover(room, 0, false, 2000), true);
     leave(room, 1);
+    assert.ok(view(room, 0, [true, false]).people[1].left && !room.seats[1].covered);
+    while (playCovered(room, next, 3000));
+    assert.ok(!finished(room));
+    assert.equal(cover(room, 1, false, 3000), true);
     let steps = 0;
     while (playCovered(room, next, 3000)) assert.ok(++steps < 5000);
     assert.ok(finished(room));

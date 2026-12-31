@@ -1,5 +1,5 @@
 export type GameName = "ludo" | "dead-and-wounded";
-export type Person = { name: string; here: boolean; covered: boolean };
+export type Person = { name: string; here: boolean; covered: boolean; left: boolean };
 
 export type RoomView = {
   kind: "room";
@@ -21,6 +21,7 @@ export type FromServer = RoomView | { kind: "event"; count: number; event: unkno
 
 export type FromClient =
   | { kind: "hello"; token: string; name: string }
+  | { kind: "look" }
   | { kind: "start" }
   | { kind: "again" }
   | { kind: "leave" }
