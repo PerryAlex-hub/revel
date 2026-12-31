@@ -3,7 +3,7 @@ import { codeLength, type FromClient, type FromServer, isGame, isRoomCode, newCo
 import { act, askAgain, begin, cover, finished, leave, newRoom, type Played, playCovered, Refused, type Room, seen, sit, view } from "../src/online/room.ts";
 
 type Env = { ROOMS: DurableObjectNamespace<GameRoom>; ASSETS: Fetcher };
-type Tag = { seat: number; from: number; sent: number };
+type Tag = { token?: string; from: number; sent: number };
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -64,10 +64,15 @@ export class GameRoom extends DurableObject<Env> {
     } catch {}
   }
 
+  private seatOf(socket: WebSocket) {
+    const { token } = (socket.deserializeAttachment() as Tag | null) ?? {};
+    return token ? this.room!.seats.findIndex((seat) => seat.token === token) : -1;
+  }
+
   private seated(): [WebSocket, number][] {
     return this.ctx.getWebSockets().flatMap((socket): [WebSocket, number][] => {
-      const tag = socket.deserializeAttachment() as Tag | null;
-      return socket.readyState === WebSocket.OPEN && tag && tag.seat >= 0 ? [[socket, tag.seat]] : [];
+      const seat = socket.readyState === WebSocket.OPEN ? this.seatOf(socket) : -1;
+      return seat >= 0 ? [[socket, seat]] : [];
     });
   }
 
@@ -95,7 +100,7 @@ export class GameRoom extends DurableObject<Env> {
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
     if (!this.room || typeof data !== "string" || data.length > 600) return;
-    const tag = (socket.deserializeAttachment() as Tag | null) ?? { seat: -1, from: 0, sent: 0 };
+    const tag = (socket.deserializeAttachment() as Tag | null) ?? { from: 0, sent: 0 };
     if (Date.now() - tag.from > 10_000) Object.assign(tag, { from: Date.now(), sent: 0 });
     tag.sent += 1;
     socket.serializeAttachment(tag);
@@ -108,10 +113,11 @@ export class GameRoom extends DurableObject<Env> {
       message = JSON.parse(data);
       await this.hear(socket, tag, message);
     } catch (error) {
-      if (tag.seat < 0) this.refuse(socket, error instanceof Refused ? error.message : "Something went wrong.");
+      const seat = this.seatOf(socket);
+      if (seat < 0) this.refuse(socket, error instanceof Refused ? error.message : "Something went wrong.");
       else {
         this.tell(socket, { kind: "refused", reason: "That came too late.", final: false });
-        this.tell(socket, view(this.room, tag.seat, this.here()));
+        this.tell(socket, view(this.room, seat, this.here()));
       }
     }
   }
@@ -123,14 +129,18 @@ export class GameRoom extends DurableObject<Env> {
       if (typeof token !== "string" || token.length < 20 || token.length > 60 || typeof name !== "string") throw new Refused("Something went wrong.");
       const seat = sit(room, token, name);
       for (const [other, taken] of this.seated()) if (taken === seat && other !== socket) this.refuse(other, "You opened this game somewhere else.");
-      socket.serializeAttachment({ ...tag, seat });
+      socket.serializeAttachment({ ...tag, token });
       this.showRoom();
       this.coverTurns();
       await this.save();
       return;
     }
-    const { seat } = tag;
+    const seat = this.seatOf(socket);
     if (seat < 0) return;
+    if (message.kind === "look") {
+      this.tell(socket, view(room, seat, this.here()));
+      return;
+    }
     if (message.kind === "say") {
       if (Number.isInteger(message.phrase) && phrases[message.phrase]) for (const [other] of this.seated()) this.tell(other, { kind: "said", by: seat, phrase: message.phrase });
       return;
@@ -155,11 +165,10 @@ export class GameRoom extends DurableObject<Env> {
       this.showRoom();
       this.coverTurns();
     } else if (message.kind === "leave") {
-      socket.serializeAttachment({ ...tag, seat: -1 });
+      socket.serializeAttachment({ ...tag, token: undefined });
       leave(room, seat);
-      if (!room.state) for (const [other, at] of this.seated()) if (at > seat) other.serializeAttachment({ ...(other.deserializeAttachment() as Tag), seat: at - 1 });
       socket.close(1000, "Left");
-      if (finished(room)) this.votes();
+      this.votes();
       this.showRoom();
       this.coverTurns();
     }
@@ -168,7 +177,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private votes() {
     const [first] = this.room!.again;
-    if (first !== undefined) askAgain(this.room!, first, this.here(), random, Date.now());
+    if (finished(this.room!) && first !== undefined) askAgain(this.room!, first, this.here(), random, Date.now());
   }
 
   async webSocketClose(socket: WebSocket) {
@@ -176,8 +185,8 @@ export class GameRoom extends DurableObject<Env> {
     try {
       socket.close();
     } catch {}
-    if (!this.room || !tag || tag.seat < 0) return;
-    socket.serializeAttachment({ ...tag, seat: -1 });
+    if (!this.room || !tag?.token) return;
+    socket.serializeAttachment({ ...tag, token: undefined });
     this.votes();
     this.showRoom();
     this.coverTurns();

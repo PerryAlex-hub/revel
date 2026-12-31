@@ -87,7 +87,7 @@ export function Ludo() {
           <TableControls stage={room?.stage} leave={leave}>{online.match && <Say say={online.say} />}</TableControls>
           {view && <Playing view={view} game={room?.game} />}
           {shouts}
-          {online.match && !over && <Notice online={online} />}
+          {online.match && !over && <Notice online={online} leave={leave} />}
           {over && <Finished view={view!} begin={begin} leave={leave} online={online} />}
         </>
       )}
