@@ -10,16 +10,18 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; min-width: 0; }
-html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; }
+.room { position: fixed; inset: 0; overflow: hidden; background: var(--night); overscroll-behavior: none; }
 body { background: var(--night); color: var(--ivory); font: 500 16px/1.4 "Gabarito Variable", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 h1, h2, p, ul, fieldset { margin: 0; padding: 0; border: 0; }
 [hidden] { display: none !important; }
-.view { position: fixed; inset: 0; }
-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-.loading { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--quiet); }
+.view { position: absolute; inset: 0; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; opacity: 0; transition: opacity 0.5s; }
+canvas[data-drawn] { opacity: 1; }
+.loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--quiet); }
 
-#ui { position: fixed; inset: 0; pointer-events: none; --top: 134px; --right: 12px; --bottom: 140px; --left: 12px; }
-#ui > * { pointer-events: auto; }
+.ui { position: absolute; inset: 0; pointer-events: none; --top: 134px; --right: 12px; --bottom: 140px; --left: 12px; }
+.ui > * { pointer-events: auto; }
 button { font: inherit; color: var(--ivory); min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
 button:hover { border-color: var(--quiet); }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -29,7 +31,8 @@ button.main { background: var(--maize); border-color: var(--maize); color: #2416
 .welcome { position: absolute; inset: auto 0 0; max-height: 72%; overflow-y: auto; padding: 22px 20px calc(20px + var(--safe-b)); background: #101841; border-radius: 24px 24px 0 0; }
 .welcome h1 { font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; }
 .welcome p { color: var(--quiet); margin-top: 6px; }
-.welcome .brand { margin: 0 0 6px; color: var(--maize); font-size: 18px; font-weight: 800; }
+.welcome .brand { display: inline-flex; align-items: center; min-height: 32px; color: var(--maize); font-size: 18px; font-weight: 800; text-decoration: none; }
+.welcome .brand:hover { text-decoration: underline; }
 .welcome form { display: grid; gap: 11px; margin-top: 14px; }
 legend { color: var(--quiet); font-size: 15px; padding: 0; margin-bottom: 6px; }
 .options { display: flex; gap: 6px; }
@@ -63,7 +66,7 @@ button.icon { display: grid; place-content: center; width: 44px; padding: 0; }
 .people li { position: relative; overflow: hidden; }
 .track { position: absolute; inset: auto 0 0; height: 3px; }
 .track i { display: block; height: 100%; background: var(--maize); transition: width 0.4s; }
-#ui > .banner, #ui > .bubble { pointer-events: none; }
+.ui > .banner, .ui > .bubble { pointer-events: none; }
 .banner { position: absolute; inset: 36% 0 auto; text-align: center; }
 .banner span { display: inline-block; font-size: clamp(44px, 12vw, 84px); line-height: 1; font-weight: 900; color: #ffd36b; -webkit-text-stroke: 8px #2a1408; paint-order: stroke fill; animation: pop 1.25s both; }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.4) rotate(-6deg); } 18% { opacity: 1; transform: scale(1.12) rotate(-3deg); } 30%, 72% { opacity: 1; transform: rotate(-3deg); } 100% { opacity: 0; transform: translateY(-40px) rotate(-3deg); } }
@@ -106,16 +109,16 @@ details[open] summary::after { content: "Hide"; }
 .moves { position: absolute; bottom: 100%; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .moves:not(:focus-within) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .over { position: absolute; inset: auto 0 0; z-index: 1; max-height: 80%; overflow-y: auto; display: grid; gap: 10px; padding: 24px 20px calc(22px + var(--safe-b)); background: #101841; border-radius: 24px 24px 0 0; text-align: center; }
-#ui[data-over] .camera, #ui[data-over] .actions { display: none; }
+.ui[data-over] .camera, .ui[data-over] .actions { display: none; }
 .over .points { margin: 0; }
 .over .badge, .over .news { margin: 0; font-size: 15px; }
 .over h2 { font-size: 34px; line-height: 1.05; font-weight: 800; }
 .over p { color: var(--quiet); margin-bottom: 6px; }
-#ui[data-screen="start"] { --top: 24px; --bottom: 500px; }
+.ui[data-screen="start"] { --top: 24px; --bottom: 500px; }
 
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
-  #ui { --top: 76px; --bottom: 116px; --left: 24px; --right: 24px; }
-  #ui[data-screen="start"] { --top: 32px; --bottom: 32px; --left: 430px; --right: 24px; }
+  .ui { --top: 76px; --bottom: 116px; --left: 24px; --right: 24px; }
+  .ui[data-screen="start"] { --top: 32px; --bottom: 32px; --left: 430px; --right: 24px; }
   .welcome { inset: 0 auto 0 0; width: 400px; max-height: none; display: grid; align-content: center; padding: 32px; border-radius: 0; }
   .welcome h1 { font-size: 52px; }
   .people { top: 10px; left: 50%; right: auto; translate: -50%; }
@@ -127,8 +130,8 @@ details[open] summary::after { content: "Hide"; }
   .over { inset: 50% auto auto 50%; translate: -50% -50%; width: 360px; border-radius: 24px; }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  #ui { --top: 12px; --bottom: 12px; --left: 128px; --right: 174px; }
-  #ui[data-screen="start"] { --left: 372px; --right: 12px; --top: 12px; --bottom: 12px; }
+  .ui { --top: 12px; --bottom: 12px; --left: 128px; --right: 174px; }
+  .ui[data-screen="start"] { --left: 372px; --right: 12px; --top: 12px; --bottom: 12px; }
   .welcome { inset: 0 auto 0 0; width: 360px; max-height: none; border-radius: 0; padding: 16px 20px; }
   .welcome h1 { font-size: 30px; }
   .welcome form { gap: 9px; margin-top: 10px; }
