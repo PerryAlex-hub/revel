@@ -22,9 +22,9 @@ export function newGame(players: { name: string; bot?: Level }[], length: number
   return { players: seated, length, turn: seated.findIndex(({ bot }) => !bot), starter, phase: "secret" };
 }
 
-export function keepSecret(state: State, code: number[]): State {
-  if (state.phase !== "secret" || !isCode(code, state.length)) throw new Error("That number can't be used");
-  const players = state.players.map((player, i) => (i === state.turn ? { ...player, secret: code } : player));
+export function keepSecret(state: State, code: number[], who = state.turn): State {
+  if (state.phase !== "secret" || state.players[who].secret.length > 0 || !isCode(code, state.length)) throw new Error("That number can't be used");
+  const players = state.players.map((player, i) => (i === who ? { ...player, secret: code } : player));
   const next = players.findIndex(({ secret }) => secret.length === 0);
   return next === -1 ? { ...state, players, turn: state.starter, phase: "guess" } : { ...state, players, turn: next };
 }

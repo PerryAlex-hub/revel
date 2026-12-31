@@ -2,6 +2,8 @@ import { effects, knock, liven } from "../audio/sound.ts";
 import { loadProfile, looks, type Reward, reward, saveProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
 import { chooseGuess } from "./bot.ts";
+import type { Link } from "../online/link.ts";
+import type { Action, Event } from "./online.ts";
 import { type Guess, guess, isCode, keepSecret, randomCode, type State } from "./rules.ts";
 import { type Dial, Safe } from "./safe.ts";
 import { save } from "./save.ts";
@@ -25,6 +27,7 @@ export class Game {
   private readonly lettered: Promise<void>;
   private state?: State;
   private round = 0;
+  private link?: Link<Action, Event, State>;
   private entry: Dial[] = [];
   private busy = true;
   private said = "";
@@ -51,8 +54,9 @@ export class Game {
     this.safe.dress(cloth, finish);
   }
 
-  start(state: State) {
+  start(state: State, link?: Link<Action, Event, State>) {
     this.stop();
+    this.link = link;
     [this.state, this.reward, this.said] = [state, undefined, ""];
     this.safe.frameBox(false);
     this.safe.setLength(state.length);
@@ -143,7 +147,7 @@ export class Game {
   }
 
   private speak(player: number, kind: keyof typeof talk) {
-    if (this.state!.players[player].bot) this.onShout({ text: talk[kind][Math.floor(Math.random() * talk[kind].length)], big: false, by: player });
+    if (!this.link && this.state!.players[player].bot) this.onShout({ text: talk[kind][Math.floor(Math.random() * talk[kind].length)], big: false, by: player });
   }
 
   private async think(state: State, live: () => boolean): Promise<number[]> {
@@ -158,6 +162,45 @@ export class Game {
     }
     await wait(260);
     return code;
+  }
+
+  private async hear(state: State, live: () => boolean): Promise<{ code: number[]; state: State } | undefined> {
+    const link = this.link!;
+    const secret = state.phase === "secret";
+    const mine = secret ? state.players[0].secret.length === 0 : !state.players[state.turn].bot;
+    if (mine) {
+      void this.ask().then((code) => {
+        this.busy = true;
+        this.said = secret ? "Locked in" : "";
+        this.show();
+        link.send({ kind: secret ? "secret" : "guess", code });
+      });
+    }
+    for (;;) {
+      const { event, state: next } = await link.next();
+      if (!live()) return;
+      if (event.kind === "secret") {
+        if (next.phase !== "secret") return { code: [], state: next };
+        this.state = next;
+        if (event.by !== 0) continue;
+        effects.enter();
+        this.said = `Waiting for ${next.players[1].name} to pick a number`;
+        void this.clear();
+        this.show();
+        continue;
+      }
+      this.answer = undefined;
+      if (this.entry.some((digit, i) => digit !== event.guess.code[i])) {
+        for (const i of event.guess.code.keys()) {
+          this.entry = this.entry.with(i, event.guess.code[i]);
+          await this.safe.dial(this.entry);
+          if (!live()) return;
+        }
+        await wait(260);
+        if (!live()) return;
+      }
+      return { code: event.guess.code, state: next };
+    }
   }
 
   private judge({ dead, wounded }: Guess, turn: number) {
@@ -176,6 +219,11 @@ export class Game {
     await this.lettered;
     if (!live()) return;
     this.write();
+    if (this.state!.phase === "over") {
+      this.safe.frameBox(true);
+      this.show();
+      return;
+    }
     while (live() && this.state!.phase !== "over") {
       const state = this.state!;
       const player = state.players[state.turn];
@@ -183,18 +231,32 @@ export class Game {
       const secret = state.phase === "secret";
       const whose = secret ? player.name : other.name;
       this.safe.label(whose === "You" ? "Your number" : `${whose}'s number`);
-      this.busy = Boolean(player.bot);
+      this.busy = Boolean(player.bot) && !(this.link && secret);
+      if (secret && this.link && state.players[0].secret.length > 0) {
+        this.busy = true;
+        this.said = `Waiting for ${state.players[1].name} to pick a number`;
+      }
       await this.safe.light(undefined);
       void this.clear();
       this.show();
       if (!player.bot) effects.turn();
-      const code = player.bot ? await this.think(state, live) : await this.ask();
-      if (!live()) return;
+      let code: number[];
+      let next: State;
+      if (this.link) {
+        const sent = await this.hear(state, live);
+        if (!sent) return;
+        [code, next] = [sent.code, sent.state];
+      } else {
+        code = player.bot ? await this.think(state, live) : await this.ask();
+        if (!live()) return;
+        next = secret ? keepSecret(state, code) : guess(state, code);
+      }
+      this.answer = undefined;
       this.busy = true;
       if (secret) {
         effects.enter();
-        this.state = keepSecret(state, code);
-        this.said = "Locked in";
+        this.state = next;
+        this.said = this.link ? "" : "Locked in";
         this.entry = Array(state.length).fill(undefined);
         this.show();
         await this.safe.dial(this.entry, 1);
@@ -202,7 +264,6 @@ export class Game {
       } else {
         this.said = "";
         this.show();
-        const next = guess(state, code);
         const made = next.players[state.turn].guesses.at(-1)!;
         await wait(240);
         if (!live()) return;
@@ -219,7 +280,7 @@ export class Game {
         await wait(next.phase === "over" ? 500 : 2000);
       }
       if (!live()) return;
-      save(this.state!);
+      if (!this.link) save(this.state!);
     }
     if (live()) this.finish();
   }

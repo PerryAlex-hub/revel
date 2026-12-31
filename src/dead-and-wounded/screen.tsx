@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
+import { CodeForm, Invite, Lobby, NameField, Notice, Rematch, Say, useName } from "../online/panels.tsx";
+import { type Online, place, useOnline, type Wear } from "../online/use-online.ts";
 import { loadProfile } from "../profile.ts";
 import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./game.ts";
+import type { Action, Event } from "./online.ts";
 import { type Level, newGame, type State } from "./rules.ts";
 import { savedGame } from "./save.ts";
 
@@ -22,19 +25,36 @@ const demo: State = {
   phase: "guess",
 };
 
+const flip = (at: number, me: number) => (me === 0 ? at : 1 - at);
+const wear: Wear<Event, State> = {
+  state(state, me) {
+    const players = [state.players[me], state.players[1 - me]].map((player, i): State["players"][number] => (i === 0 ? { ...player, name: "You" } : { ...player, bot: "normal" }));
+    return { ...state, players, turn: state.phase === "secret" ? 0 : flip(state.turn, me), starter: flip(state.starter, me) };
+  },
+  event: (event, me) => ({ ...event, by: flip(event.by, me) }),
+  place: flip,
+};
+
 export function DeadAndWounded() {
   const [screen, setScreen] = useState<"start" | "looks" | "game">("start");
   const [match, setMatch] = useState<State>();
   const [view, setView] = useState<View>();
   const [helpOpen, setHelpOpen] = useState(false);
   const { shout, shouts } = useShouts();
-  const over = screen === "game" && view?.state.phase === "over";
-  const { room, view: holder, ui, failed } = useRoom("Number box and two slates", load, `${screen} ${helpOpen} ${over}`);
+  const online = useOnline<Action, Event, State>("dead-and-wounded", wear, shout);
+  const shown = place(online) ?? screen;
+  const over = shown === "game" && view?.state.phase === "over";
+  const { room, view: holder, ui, failed } = useRoom("Number box and two slates", load, `${shown} ${online.room?.people.length} ${helpOpen} ${over}`);
 
   useLayoutEffect(() => {
     if (!room) return;
     const { stage, game } = room;
     void stage.look(stage.resting);
+    if (online.match) {
+      [game.onChange, game.onShout] = [setView, shout];
+      game.start(online.match.state, online.match.link);
+      return () => game.stop();
+    }
     if (!match) {
       game.preview(demo, [4, 0, 2, 9]);
       return;
@@ -42,7 +62,7 @@ export function DeadAndWounded() {
     [game.onChange, game.onShout] = [setView, shout];
     game.start(match);
     return () => game.stop();
-  }, [room, match, shout]);
+  }, [room, match, online.match, shout]);
 
   const begin = (next: State) => {
     setView(undefined);
@@ -50,28 +70,34 @@ export function DeadAndWounded() {
     setScreen("game");
   };
   const leave = () => {
+    if (online.room) online.leave();
+    setView(undefined);
     setMatch(undefined);
     setScreen("start");
   };
 
   return (
-    <Room view={holder} ui={ui} ready={Boolean(room)} failed={failed} screen={screen === "game" ? "pad" : "start"} over={over}>
-      {screen === "start" && <Start begin={begin} looks={() => setScreen("looks")} helpOpen={helpOpen} openHelp={setHelpOpen} />}
-      {screen === "looks" && <Looks dress={() => room?.game.dress()} done={() => setScreen("start")} pieces="Number wheels" />}
-      {screen === "game" && (
+    <Room view={holder} ui={ui} ready={Boolean(room)} failed={failed} screen={shown === "game" ? "pad" : "start"} over={over}>
+      {shown === "invite" && <Invite online={online} />}
+      {shown === "lobby" && <Lobby online={online} />}
+      {shown === "start" && <Start online={online} begin={begin} looks={() => setScreen("looks")} helpOpen={helpOpen} openHelp={setHelpOpen} />}
+      {shown === "looks" && <Looks dress={() => room?.game.dress()} done={() => setScreen("start")} pieces="Number wheels" />}
+      {shown === "game" && (
         <>
-          <TableControls stage={room?.stage} leave={leave} />
+          <TableControls stage={room?.stage} leave={leave}>{online.match && <Say say={online.say} />}</TableControls>
           {view && <Playing view={view} game={room?.game} />}
           {shouts}
-          {over && <Finished view={view!} begin={begin} leave={leave} />}
+          {online.match && !over && <Notice online={online} />}
+          {over && <Finished view={view!} begin={begin} leave={leave} online={online} />}
         </>
       )}
     </Room>
   );
 }
 
-function Start({ begin, looks, helpOpen, openHelp }: { begin: (match: State) => void; looks: () => void; helpOpen: boolean; openHelp: (open: boolean) => void }) {
-  const [against, setAgainst] = useState<"computer" | "friend">("computer");
+function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; begin: (match: State) => void; looks: () => void; helpOpen: boolean; openHelp: (open: boolean) => void }) {
+  const [against, setAgainst] = useState<"computer" | "online" | "friend">("computer");
+  const [name, setName, clean] = useName();
   const [level, setLevel] = useState<Level>("normal");
   const [length, setLength] = useState(4);
   const [saved, setSaved] = useState<State>();
@@ -92,11 +118,16 @@ function Start({ begin, looks, helpOpen, openHelp }: { begin: (match: State) => 
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (against === "online") {
+            void online.create({ length }, clean);
+            return;
+          }
           const players = against === "computer" ? [{ name: "You" }, { name: "Zainab", bot: level }] : [{ name: "Player 1" }, { name: "Player 2" }];
           begin(newGame(players, length, secure));
         }}
       >
-        <Choice name="against" label="Play with" options={[["computer", "Computer"], ["friend", "A friend, one screen"]]} value={against} change={setAgainst} />
+        <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", "Friend online"], ["friend", "Friend, one screen"]]} value={against} change={setAgainst} />
+        {against === "online" && <NameField name={name} change={setName} />}
         {against === "computer" && <Choice name="level" label="Computer's skill" options={[["easy", "Easy"], ["normal", "Normal"], ["sharp", "Sharp"]]} value={level} change={setLevel} />}
         <Choice name="length" label="Digits" options={[[3, "3, quick"], [4, "4, classic"]]} value={length} change={setLength} />
         <details open={helpOpen} onToggle={(event) => openHelp(event.currentTarget.open)}>
@@ -107,10 +138,14 @@ function Start({ begin, looks, helpOpen, openHelp }: { begin: (match: State) => 
             <p>If the number is 4072 and you guess 4720, you get 1 dead (the 4) and 3 wounded.</p>
           </div>
         </details>
-        <button className="main" type="submit">{saved ? "Start a new game" : "Start playing"}</button>
+        <button className="main" type="submit" disabled={against === "online" && (!clean || online.busy)}>
+          {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
+        </button>
+        {online.problem && <p role="alert">{online.problem}</p>}
         {saved && <button type="button" onClick={() => begin(saved)}>Continue last game</button>}
         <button type="button" onClick={looks}>Change cloth and wheels</button>
       </form>
+      <CodeForm />
     </section>
   );
 }
@@ -194,15 +229,17 @@ function Playing({ view: { state, entry, busy, said }, game }: { view: View; gam
   );
 }
 
-function Finished({ view: { state, reward }, begin, leave }: { view: View; begin: (match: State) => void; leave: () => void }) {
+function Finished({ view: { state, reward }, begin, leave, online }: { view: View; online: Online; begin: (match: State) => void; leave: () => void }) {
   const { players, turn, length, starter } = state;
   const [winner, loser] = [players[turn], players[1 - turn]];
   const tries = `${winner.guesses.length} ${winner.guesses.length === 1 ? "guess" : "guesses"}`;
   const note = winner.bot ? `${winner.name}'s number was ${winner.secret.join("")}.` : `${loser.name}'s number was ${loser.secret.join("")}. ${winner.name} got it in ${tries}.`;
   return (
     <Over title={winner.name === "You" ? "You cracked it!" : `${winner.name} cracked it`} note={note} reward={reward}>
-      <button className="main" type="button" onClick={() => begin(newGame(players, length, secure, 1 - starter))}>Play again</button>
-      <button type="button" onClick={leave}>Change the game</button>
+      {online.room ? <Rematch online={online} leave={leave} /> : (<>
+        <button className="main" type="button" onClick={() => begin(newGame(players, length, secure, 1 - starter))}>Play again</button>
+        <button type="button" onClick={leave}>Change the game</button>
+      </>)}
     </Over>
   );
 }

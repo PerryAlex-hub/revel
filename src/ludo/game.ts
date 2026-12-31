@@ -4,6 +4,8 @@ import type { Stage } from "../stage/stage.ts";
 import { chooseMove } from "./bot.ts";
 import { home } from "./layout.ts";
 import { homeCount, legalMoves, type Move, play, roll, type State } from "./rules.ts";
+import type { Link } from "../online/link.ts";
+import type { Action, Event } from "./online.ts";
 import { save } from "./save.ts";
 import { Table } from "./table.ts";
 import { newTally, result } from "./tally.ts";
@@ -33,6 +35,7 @@ export class Game {
   private reward?: Reward;
   private state?: State;
   private round = 0;
+  private link?: Link<Action, Event, State>;
   private busy = false;
   private die?: number;
   private rolled: number[] = [];
@@ -59,8 +62,9 @@ export class Game {
     this.table.dress(cloth, finish);
   }
 
-  start(state: State, tally = newTally()) {
+  start(state: State, tally = newTally(), link?: Link<Action, Event, State>) {
     this.stop();
+    this.link = link;
     this.tally = tally;
     this.reward = undefined;
     this.state = state;
@@ -68,7 +72,8 @@ export class Game {
     this.said = "";
     this.table.frameBoard(false);
     this.table.show(state);
-    void this.run(this.round);
+    if (state.phase === "over") this.show();
+    else void this.run(this.round);
   }
 
   preview(state: State) {
@@ -122,7 +127,7 @@ export class Game {
   }
 
   private speak(player: number, kind: keyof typeof talk) {
-    if (!this.state!.players[player].bot) return;
+    if (this.link || !this.state!.players[player].bot) return;
     this.onShout({ text: talk[kind][Math.floor(Math.random() * talk[kind].length)], big: false, by: player });
   }
 
@@ -176,6 +181,12 @@ export class Game {
     });
   }
 
+  private tell(action: Action) {
+    this.busy = true;
+    this.show();
+    this.link?.send(action);
+  }
+
   private async run(round: number) {
     const live = () => round === this.round;
     while (live() && this.state!.phase !== "over") {
@@ -186,19 +197,24 @@ export class Game {
       if (state.phase === "roll") {
         if (player.bot) {
           this.show();
-          await wait(420);
+          if (!this.link) await wait(420);
         } else {
           effects.turn();
-          await this.ask();
+          const asked = this.ask();
+          if (this.link) void asked.then(() => this.tell({ kind: "roll" }));
+          else await asked;
         }
+        const sent = this.link && (await this.link.next());
         if (!live()) return;
-        const dice = Array.from({ length: state.rules.dice }, fairRoll);
+        if (sent && sent.event.kind !== "roll") return;
+        const dice = sent?.event.kind === "roll" ? sent.event.dice : Array.from({ length: state.rules.dice }, fairRoll);
+        this.answer = undefined;
         this.busy = true;
         this.said = "";
         this.show();
         await this.table.dice.roll(dice);
         if (!live()) return;
-        const next = roll(state, dice);
+        const next = sent?.state ?? roll(state, dice);
         if (dice.every((value) => value === 6) && next.sixes > 0) this.rolledWell(state.turn);
         this.rolled = dice;
         if (next.phase === "roll") {
@@ -215,13 +231,23 @@ export class Game {
         if (this.die === undefined || !this.open.includes(this.die)) this.die = this.open[0];
         const same = moves.every((move) => move.colour === moves[0].colour && move.from === moves[0].from && state.dice[move.die] === state.dice[moves[0].die]);
         let move: Move;
-        if (player.bot || same) {
-          this.show();
-          await wait(player.bot ? 260 : 800);
-          move = player.bot ? chooseMove(state) : moves[0];
-        } else move = (await this.ask()) as Move;
-        if (!live()) return;
-        const next = play(state, move);
+        let next: State;
+        if (player.bot || same) this.show();
+        if (this.link) {
+          if (!player.bot) {
+            const picked = same ? wait(800).then(() => moves[0]) : this.ask();
+            void picked.then((choice) => live() && choice !== "roll" && this.tell({ kind: "move", colour: choice.colour, seed: choice.seed, die: choice.die }));
+          }
+          const sent = await this.link.next();
+          if (!live() || sent.event.kind !== "move") return;
+          [move, next] = [sent.event.move, sent.state];
+        } else {
+          if (player.bot || same) await wait(player.bot ? 260 : 800);
+          move = player.bot ? chooseMove(state) : same ? moves[0] : ((await this.ask()) as Move);
+          if (!live()) return;
+          next = play(state, move);
+        }
+        this.answer = undefined;
         this.busy = true;
         this.die = undefined;
         this.said = move.captures.length > 0 ? `${player.name} sent a seed back home!` : "";
@@ -233,7 +259,7 @@ export class Game {
         this.landed(move, state.turn);
         this.state = next;
       }
-      save(this.state!, this.tally);
+      if (!this.link) save(this.state!, this.tally);
     }
     if (!live()) return;
     this.finish();

@@ -3,7 +3,7 @@ import { Ludo } from "../../ludo/screen.tsx";
 
 export const metadata: Metadata = {
   title: "Ludo",
-  description: "Play Ludo in 3D against the computer, or with up to four friends on one screen. Free, with no sign-up.",
+  description: "Play Ludo in 3D against the computer, or with two to four friends online. Free, with no sign-up.",
 };
 
 export const viewport: Viewport = { maximumScale: 1 };

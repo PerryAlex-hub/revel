@@ -13,12 +13,13 @@ const icons = {
   centre: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M12 12h.01",
   top: "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   music: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  say: "M4 5h16v11H10l-5 4v-4H4z",
   effects: "M4 9.5v5h3.5L13 19V5L7.5 9.5zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11",
 };
 
-function IconButton({ icon, label, press, pressed }: { icon: keyof typeof icons; label: string; press: () => void; pressed?: boolean }) {
+export function IconButton({ icon, label, press, pressed, expanded }: { icon: keyof typeof icons; label: string; press: () => void; pressed?: boolean; expanded?: boolean }) {
   return (
-    <button type="button" className="icon" aria-label={label} title={label} aria-pressed={pressed} onClick={press}>
+    <button type="button" className="icon" aria-label={label} title={label} aria-pressed={pressed} aria-expanded={expanded} onClick={press}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={icons[icon]} />
       </svg>
@@ -35,12 +36,13 @@ function SoundButton({ channel, label }: { channel: "music" | "effects"; label: 
   return <IconButton icon={channel} label={label} press={press} pressed={on} />;
 }
 
-export function TableControls({ stage, leave }: { stage?: Stage; leave: () => void }) {
+export function TableControls({ stage, leave, children }: { stage?: Stage; leave: () => void; children?: ReactNode }) {
   return (
     <>
       <header>
         <button type="button" onClick={leave}>Leave</button>
         <div className="tools">
+          {children}
           <IconButton icon="top" label="See from above" press={() => void stage?.look(stage.tilt > 1.4 ? stage.resting : 1.5)} />
           <IconButton icon="centre" label="Centre the board" press={() => void stage?.look(stage.resting)} />
           <SoundButton channel="music" label="Music" />
@@ -201,7 +203,7 @@ export function Looks({ dress, done, pieces }: { dress: () => void; done: () => 
   return (
     <section className="welcome">
       <h1>Your table</h1>
-      <p>Play the computer to earn points and unlock more.</p>
+      <p>Play the computer, or friends online, to earn points and unlock more.</p>
       <form onSubmit={(event) => event.preventDefault()}>
         <LevelBar points={profile.points} />
         {pick("cloth", "Cloth", cloths)}
