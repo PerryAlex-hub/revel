@@ -9,6 +9,12 @@ import { chooseColumn } from "../../src/four-in-a-row/bot.ts";
 import type { State as Grid } from "../../src/four-in-a-row/rules.ts";
 import { decide } from "../../src/liars-dice/bot.ts";
 import type { State as Cups } from "../../src/liars-dice/rules.ts";
+import { chooseLetter } from "../../src/guess-my-word/bot.ts";
+import type { State as Words } from "../../src/guess-my-word/rules.ts";
+import { decide as chooseCard } from "../../src/last-card/bot.ts";
+import type { State as Cards } from "../../src/last-card/rules.ts";
+import { chooseMove as sneak, chooseSearch } from "../../src/police-and-thief/bot.ts";
+import type { State as Town } from "../../src/police-and-thief/rules.ts";
 import type { FromClient, FromServer, RoomView } from "../../src/online/messages.ts";
 
 const port = 5190 + Math.floor(Math.random() * 5);
@@ -70,7 +76,7 @@ class Visitor {
 
   get now() {
     const last = this.heard.findLast((message) => message.kind === "event" || message.kind === "room")!;
-    return last as { count: number; state: Board | Codes | Grid | Cups; waiting: number[] };
+    return last as { count: number; state: Board | Codes | Grid | Cups | Cards | Words | Town; waiting: number[] };
   }
 
   refused() {
@@ -167,6 +173,9 @@ const moves = {
   "four-in-a-row": (state: Grid) => ({ kind: "drop", column: chooseColumn(state, "easy", Math.random) }),
   "snakes-and-ladders": () => ({ kind: "roll" }),
   "liars-dice": (state: Cups) => decide(state, state.turn, Math.random),
+  "last-card": (state: Cards) => chooseCard(state, state.turn, Math.random),
+  "guess-my-word": (state: Words) => ({ kind: state.phase, ...(state.phase === "hide" ? { word: "TIGER" } : { letter: chooseLetter(state, state.turn, Math.random) }) }),
+  "police-and-thief": (state: Town) => ({ kind: "go", house: state.phase === "move" ? sneak(state, Math.random) : chooseSearch(state, Math.random) }),
 };
 
 for (const [game, choose] of Object.entries(moves)) {
@@ -183,6 +192,9 @@ for (const [game, choose] of Object.entries(moves)) {
       }
       const player = players[turn];
       await player.until(() => player.now.count === count);
+      if (game === "last-card") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cards).hands[1 - i].every((card) => card === -1)));
+      if (game === "guess-my-word") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Words).words[1 - i] === ""));
+      if (game === "police-and-thief") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Town).thief === i || (now.state as Town).path.every((house) => house === -1)));
       if (game === "liars-dice") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cups).dice[1 - i].every((value) => value === 0)));
       player.send({ kind: "act", count, action: choose(player.now.state as never) as never });
       await Promise.all(players.map((each) => each.until(() => each.now.count === count + 1)));
@@ -269,4 +281,14 @@ test("floods and nonsense are turned away without hurting the room", async () =>
   const { count } = a.now;
   a.send({ kind: "act", count, action: { kind: "roll" } });
   await a.until(() => a.now.count === count + 1);
+});
+
+test("a ping is answered without telling the room anything", async () => {
+  const code = await open("last-card");
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/rooms/${code}`);
+  await new Promise((done) => (socket.onopen = done));
+  const answer = new Promise((done) => (socket.onmessage = ({ data }) => done(data)));
+  socket.send("ping");
+  assert.equal(await answer, "pong");
+  socket.close();
 });

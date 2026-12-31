@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { titleOf } from "../games.ts";
 import { useOffline } from "../offline.tsx";
-import { IconButton } from "../ui/parts.tsx";
+import { Back, IconButton } from "../ui/parts.tsx";
 import { findRoom, savedName } from "./connection.ts";
 import { cleanCode, cleanName, codeLength, patience, phrases } from "./messages.ts";
 import type { Online } from "./use-online.ts";
@@ -60,7 +59,7 @@ export function Invite({ online }: { online: Online }) {
   const [name, setName, clean] = useName();
   return (
     <section className="welcome">
-      <Link className="brand" href="/">Revel</Link>
+      <Back />
       <h1>{titleOf(online.game)}</h1>
       <p>You&apos;re invited to room <b className="roomcode">{online.invite}</b></p>
       <form

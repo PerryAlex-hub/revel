@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { CodeForm, Invite, Lobby, NameField, NeedsInternet, Notice, Rematch, Say, useName } from "../online/panels.tsx";
 import { type Online, place, useOnline, type Wear } from "../online/use-online.ts";
 import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
-import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
+import { Back, Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./game.ts";
 import type { Action, Event } from "./online.ts";
@@ -113,7 +112,7 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
 
   return (
     <section className="welcome">
-      <Link className="brand" href="/">Revel</Link>
+      <Back />
       <h1>Dead and Wounded</h1>
       <p>Hide a number. Crack theirs before they crack yours.</p>
       {points !== undefined && <LevelBar points={points} />}

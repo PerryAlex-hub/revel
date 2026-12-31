@@ -31,8 +31,10 @@ button.main { background: var(--maize); border-color: var(--maize); color: #2416
 .welcome { position: absolute; inset: auto 0 0; max-height: 72%; overflow-y: auto; padding: 22px 20px calc(20px + var(--safe-b)); background: #101841; border-radius: 24px 24px 0 0; }
 .welcome h1 { font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; }
 .welcome p { color: var(--quiet); margin-top: 6px; }
-.welcome .brand { display: inline-flex; align-items: center; min-height: 32px; color: var(--maize); font-size: 18px; font-weight: 800; text-decoration: none; }
-.welcome .brand:hover { text-decoration: underline; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ivory); font-weight: 700; text-decoration: none; }
+.back:hover { border-color: var(--quiet); }
+.back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.welcome .back { position: fixed; z-index: 2; top: calc(10px + var(--safe-t)); left: 12px; }
 .welcome form { display: grid; gap: 11px; margin-top: 14px; }
 legend { color: var(--quiet); font-size: 15px; padding: 0; margin-bottom: 6px; }
 .options { display: flex; gap: 6px; }
@@ -142,6 +144,24 @@ details[open] summary::after { content: "Hide"; }
 .ui[data-screen="bid"] .camera { bottom: calc(168px + var(--safe-b)); }
 .ui[data-screen="low"] { --bottom: 76px; }
 .ui[data-screen="low"] .camera { bottom: calc(60px + var(--safe-b)); }
+.shapes { width: min(100%, 340px); }
+.shapes button { display: grid; place-content: center; background: var(--ivory); border-color: var(--ivory); padding: 0; }
+.shapes svg { width: 32px; height: 32px; }
+.letters { gap: 8px; justify-items: stretch; left: 6px; right: 6px; }
+.letters .said { text-wrap: balance; }
+.keyboard { display: grid; gap: 5px; }
+.keyboard > div { display: flex; justify-content: center; gap: 4px; }
+.keyboard button { flex: 0 1 calc(10% - 4px); min-height: 46px; padding: 0; font-size: 19px; font-weight: 800; border-radius: 9px; }
+.keyboard button[data-used] { opacity: 1; }
+.keyboard button[data-used="right"] { background: var(--maize); border-color: var(--maize); color: #24160a; }
+.keyboard button[data-used="wrong"] { background: rgb(11 18 48 / 0.5); color: #6f78a0; }
+.ui[data-screen="letters"] { --bottom: 214px; }
+.ui[data-screen="letters"]:has(.letters .row) { --bottom: 270px; }
+.ui[data-screen="letters"] .camera { display: none; }
+.night { color: var(--maize); font-weight: 700; font-size: 15px; }
+.night + .said { margin-top: -8px; }
+.clue { color: var(--quiet); font-size: 15px; text-align: center; margin-top: -6px; text-shadow: 0 1px 8px var(--night); }
+.ui[data-screen="town"] { --bottom: 122px; }
 .help { display: grid; gap: 8px; }
 .help p { margin: 0; }
 .dead { color: #ff8a75; }
@@ -198,6 +218,11 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .ui[data-screen="bid"] .camera { bottom: 24px; }
   .actions.bids { width: 460px; }
   .ui[data-screen="low"] { --bottom: 60px; }
+  .ui[data-screen="letters"] { --bottom: 200px; }
+  .ui[data-screen="letters"]:has(.letters .row) { --bottom: 256px; }
+  .actions.letters { width: 560px; }
+  .ui[data-screen="town"] { --bottom: 104px; }
+  .ui[data-screen="town"] .actions { width: 460px; }
   .ui[data-screen="low"] .camera { bottom: 24px; }
   .keys { grid-template-columns: repeat(10, 1fr); }
   .over { inset: 50% auto auto 50%; translate: -50% -50%; width: 360px; border-radius: 24px; }
@@ -229,6 +254,11 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .ui[data-screen="bid"] .camera, .ui[data-screen="low"] .camera { bottom: 12px; }
   .ui[data-screen="low"] { --bottom: 12px; }
   .actions.bids { width: 246px; }
+  .ui[data-screen="letters"], .ui[data-screen="letters"]:has(.letters .row) { --bottom: 12px; --right: 326px; }
+  .actions.letters { width: 312px; }
+  .keyboard button { min-height: 40px; font-size: 16px; }
+  .ui[data-screen="town"] { --bottom: 12px; }
+  .ui[data-screen="town"] .actions { width: 156px; }
   .row.bidding { flex-wrap: wrap; }
   .row.bidding output { flex: 1; }
   .row.bidding .main { flex: 1 0 120px; }
