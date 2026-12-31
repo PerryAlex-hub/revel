@@ -171,17 +171,24 @@ const moves = {
 
 for (const [game, choose] of Object.entries(moves)) {
   test(`two people finish a whole game of ${game}`, async () => {
-    const { a, b } = await started(game, { each: 3 });
+    const { code, a, b, mine, yours } = await started(game, { each: 3 });
     const players = [a, b];
-    for (let count = 0; a.now.waiting.length > 0; count++) {
-      const player = players[a.now.waiting[0]];
+    const sent = [0, 0];
+    for (let count = 0; players[0].now.waiting.length > 0; count++) {
+      const turn = players[0].now.waiting[0];
+      if (++sent[turn] % 50 === 0) {
+        players[turn].close();
+        players[turn] = new Visitor(code, "", [mine, yours][turn]);
+        await players[turn].until(() => players[turn].room);
+      }
+      const player = players[turn];
       await player.until(() => player.now.count === count);
       if (game === "liars-dice") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cups).dice[1 - i].every((value) => value === 0)));
       player.send({ kind: "act", count, action: choose(player.now.state as never) as never });
       await Promise.all(players.map((each) => each.until(() => each.now.count === count + 1)));
     }
-    assert.equal(a.now.state.phase, "over");
-    assert.deepEqual(a.now.state, b.now.state);
+    assert.equal(players[0].now.state.phase, "over");
+    assert.deepEqual(players[0].now.state, players[1].now.state);
   });
 }
 
