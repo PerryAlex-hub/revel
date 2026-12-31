@@ -142,6 +142,15 @@ export const effects = {
   home: () => [5, 7, 9, 12].forEach((i, at) => tone(note(i), { wait: at * 0.08, long: 0.5, loud: 0.22 })),
   six: () => [4, 5, 7].forEach((i, at) => tone(note(i), { wait: at * 0.06, long: 0.3, loud: 0.2, type: "triangle" })),
   stuck: () => [330, 262].forEach((pitch, at) => tone(pitch, { wait: at * 0.16, long: 0.24, loud: 0.14, type: "triangle" })),
+  dead: () => {
+    knock(0.9, 0.5);
+    tone(523, { long: 0.5, loud: 0.26, type: "triangle" });
+    tone(1046, { long: 0.4, loud: 0.1 });
+  },
+  wounded: () => {
+    knock(0.5, 0.9);
+    tone(392, { to: 370, long: 0.32, loud: 0.2, type: "triangle" });
+  },
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {
     tone(note(i), { wait: at * 0.12, long: at === 7 ? 1.2 : 0.35, loud: 0.26, type: "triangle" });

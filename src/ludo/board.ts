@@ -1,5 +1,6 @@
 import { colours, ivory } from "../palette.ts";
-import { blurred, canvas, type Draw, grain, normals, random, texture } from "../stage/textures.ts";
+import { random } from "../stage/random.ts";
+import { blurred, canvas, type Draw, grain, normals, texture } from "../stage/textures.ts";
 import { columns, size, track, yards } from "./layout.ts";
 
 function star(context: Draw, x: number, y: number, radius: number) {

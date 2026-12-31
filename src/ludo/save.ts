@@ -1,5 +1,5 @@
-import { newTally, type Tally } from "../profile.ts";
 import type { State } from "./rules.ts";
+import { newTally, type Tally } from "./tally.ts";
 
 const saved = "ludo";
 

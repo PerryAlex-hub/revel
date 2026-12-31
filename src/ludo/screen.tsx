@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { colours } from "../palette.ts";
-import { loadProfile, type Tally } from "../profile.ts";
+import { loadProfile } from "../profile.ts";
 import { Choice, LevelBar, Looks, Over, People, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./game.ts";
 import { home } from "./layout.ts";
 import { homeCount, newGame, type Player, type State } from "./rules.ts";
 import { savedGame, savedTally } from "./save.ts";
+import type { Tally } from "./tally.ts";
 
 type Match = { state: State; tally?: Tally };
 

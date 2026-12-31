@@ -20,7 +20,8 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { glowTexture, random } from "./textures.ts";
+import { random } from "./random.ts";
+import { glowTexture } from "./textures.ts";
 
 const turned = (outline: number[][], parts = 36) => new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), parts);
 

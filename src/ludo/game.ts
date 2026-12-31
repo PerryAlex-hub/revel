@@ -1,11 +1,12 @@
 import { effects, knock, liven } from "../audio/sound.ts";
-import { loadProfile, looks, newTally, type Reward, reward, saveProfile } from "../profile.ts";
+import { loadProfile, looks, type Reward, reward, saveProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
 import { chooseMove } from "./bot.ts";
 import { home } from "./layout.ts";
 import { homeCount, legalMoves, type Move, play, roll, type State } from "./rules.ts";
 import { save } from "./save.ts";
 import { Table } from "./table.ts";
+import { newTally, result } from "./tally.ts";
 
 export type View = { state: State; moves: Move[]; die?: number; open: number[]; busy: boolean; rolled: number[]; said: string; reward?: Reward };
 export type Shout = { text: string; big: boolean; by?: number };
@@ -154,9 +155,9 @@ export class Game {
   private finish() {
     const winner = this.state!.players[this.state!.turn];
     if (this.solo) {
-      const result = reward(loadProfile(), this.tally, !winner.bot, this.state!.players.length - 1);
-      saveProfile(result.profile);
-      this.reward = result.reward;
+      const earned = reward(loadProfile(), result(this.tally, !winner.bot, this.state!.players.length - 1));
+      saveProfile(earned.profile);
+      this.reward = earned.reward;
     }
     if (winner.bot) effects.lose();
     else {

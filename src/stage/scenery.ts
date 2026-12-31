@@ -54,15 +54,15 @@ export class Scenery {
     if (!calm()) this.confetti.burst(at, shades, count, power);
   }
 
-  async celebrate() {
+  async celebrate({ at = new Vector3(0, 0.5, 0), spin = true } = {}) {
     if (calm()) return;
-    const throwSome = (power: number) => this.burst(new Vector3(0, 0.5, 0), [...colours.map(({ hex }) => hex), "#fff3d6"], 130, power);
+    const throwSome = (power: number) => this.burst(at, [...colours.map(({ hex }) => hex), "#fff3d6"], 130, power);
     throwSome(2.4);
     clearInterval(this.party);
     const party = (this.party = setInterval(() => throwSome(2.1), 900));
     let turned = 0;
     await this.stage.animate(5200, (t) => {
-      if (this.party !== party) return;
+      if (this.party !== party || !spin) return;
       const turn = easeInOut(t) * Math.PI * 2;
       this.stage.yaw += turn - turned;
       turned = turn;
