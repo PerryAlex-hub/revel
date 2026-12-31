@@ -29,20 +29,28 @@ npm install
 npm run dev
 ```
 
+Open `http://localhost:3000`. `npm run build` writes the finished site to `out`, as plain files that any static host can serve.
+
+## Put it online
+
+Import the repository on [Vercel](https://vercel.com/new) and deploy. There is nothing to configure, and every push to `main` goes live by itself.
+
 ## How it works
 
 | Folder | What it does |
 |---|---|
+| `src/app` | The pages, made with Next.js |
 | `src/ludo/rules.ts` | The rules, with no graphics, so they can be tested and later shared with a server |
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
 | `src/stage` | The camera, light, dice and textures that every game will share |
 | `src/audio` | The music and sound effects, made by code |
 | `src/profile.ts` | Points, levels, badges and unlocks |
-| `src/ui` | Menus and buttons |
+| `src/ui` | The React parts that every game shares: menus, buttons and the 3D room |
 
 - **The dice are fair.** The browser's secure random numbers pick the result first. Then a physics engine throws the dice, and each one is turned so that the picked number lands on top.
 - **There are no image or music files.** The wood, cloth and board are drawn in code, and the music is played by code too.
+- **The menu comes first.** Every page is built in advance, so the menu appears before the 3D has loaded.
 - **It rests when nothing moves.** A new picture is drawn only when something changes, which saves battery.
 
 ## Contributing

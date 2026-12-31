@@ -1,5 +1,7 @@
 export type Tally = { knockOuts: number; lost: number; doubles: number; home: number };
 export type Profile = { points: number; wins: number; played: number; streak: number; badges: string[]; cloth: string; finish: string };
+export type Cloth = (typeof cloths)[number];
+export type Finish = (typeof finishes)[number];
 export type Reward = { points: number; before: number; after: number; badges: string[]; unlocked: string[] };
 
 export const badges: Record<string, { name: string; how: string }> = {
@@ -56,4 +58,9 @@ export function saveProfile(profile: Profile) {
   try {
     localStorage.setItem("profile", JSON.stringify(profile));
   } catch {}
+}
+
+export function looks(): { cloth: Cloth; finish: Finish } {
+  const { cloth, finish } = loadProfile();
+  return { cloth: cloths.find(({ id }) => id === cloth) ?? cloths[0], finish: finishes.find(({ id }) => id === finish) ?? finishes[0] };
 }
