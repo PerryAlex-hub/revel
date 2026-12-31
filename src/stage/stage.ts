@@ -36,6 +36,7 @@ export class Stage {
   resting = 0.95;
   points: Vector3[] = [];
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  onPoint: (hits?: Raycaster) => void = () => {};
   onTap: (hits: Raycaster) => void = () => {};
   onLayout: (portrait: boolean) => void = () => {};
   private readonly running = new Set<Running>();
@@ -109,7 +110,16 @@ export class Stage {
       const [a, b] = [...fingers.values()];
       return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) };
     };
+    const aim = (event: PointerEvent) => {
+      const area = canvas.getBoundingClientRect();
+      const x = ((event.clientX - area.left) / area.width) * 2 - 1;
+      const y = 1 - ((event.clientY - area.top) / area.height) * 2;
+      this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
+      return this.raycaster;
+    };
+    canvas.addEventListener("pointerleave", () => this.onPoint());
     canvas.addEventListener("pointerdown", (event) => {
+      this.onPoint(fingers.size === 0 ? aim(event) : undefined);
       canvas.setPointerCapture(event.pointerId);
       if (fingers.size === 0) travelled = 0;
       this.glide = 0;
@@ -118,7 +128,10 @@ export class Stage {
     });
     canvas.addEventListener("pointermove", (event) => {
       const finger = fingers.get(event.pointerId);
-      if (!finger) return;
+      if (!finger) {
+        this.onPoint(aim(event));
+        return;
+      }
       const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
       if (fingers.size === 2) {
         const before = spread();
@@ -144,12 +157,9 @@ export class Stage {
     });
     const lift = (event: PointerEvent) => {
       if (!fingers.delete(event.pointerId)) return;
+      if (event.pointerType !== "mouse") this.onPoint();
       if (event.type === "pointerup" && travelled < 9) {
-        const area = canvas.getBoundingClientRect();
-        const x = ((event.clientX - area.left) / area.width) * 2 - 1;
-        const y = 1 - ((event.clientY - area.top) / area.height) * 2;
-        this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
-        this.onTap(this.raycaster);
+        this.onTap(aim(event));
       } else if (fingers.size === 0 && Math.abs(this.glide) > 0.01) void this.coast();
     };
     canvas.addEventListener("pointerup", lift);

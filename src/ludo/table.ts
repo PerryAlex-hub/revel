@@ -47,7 +47,10 @@ export class Table {
   private readonly seeds: Seed[] = [];
   private readonly mesh: InstancedMesh;
   private readonly rings: InstancedMesh;
-  private readonly targets: InstancedMesh;
+  private readonly marks: InstancedMesh;
+  private readonly ghosts: InstancedMesh;
+  private moves: Move[] = [];
+  private focused?: Move;
   private readonly tray: Mesh[] = [];
   private readonly cloth = new MeshStandardMaterial({ normalMap: clothWeave(), roughness: 0.95 });
   private readonly dusk = new MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
@@ -96,8 +99,10 @@ export class Table {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     const glow = new MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
     this.rings = new InstancedMesh(new RingGeometry(0.44, 0.53, 40), glow, 16);
-    this.targets = new InstancedMesh(new CircleGeometry(0.15, 24), glow, 16);
-    for (const mesh of [this.mesh, this.rings, this.targets]) {
+    this.marks = new InstancedMesh(new CircleGeometry(1, 28), new MeshBasicMaterial({ toneMapped: false }), 128);
+    this.ghosts = new InstancedMesh(this.mesh.geometry, new MeshStandardMaterial({ transparent: true, opacity: 0.6, roughness: 0.35, depthWrite: false }), 8);
+    for (const mesh of [this.marks, this.ghosts]) mesh.setColorAt(0, new Color());
+    for (const mesh of [this.mesh, this.rings, this.marks, this.ghosts]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
       stage.scene.add(mesh);
@@ -222,15 +227,54 @@ export class Table {
     const matrix = new Matrix4();
     const chosen = this.seeds.filter(({ colour, seed }) => moves.some((move) => move.colour === colour && move.seed === seed));
     chosen.forEach(({ position, scale }, i) => this.rings.setMatrixAt(i, matrix.compose(new Vector3(position.x, 0.03, position.z), flat, one.clone().multiplyScalar(scale))));
-    moves.slice(0, 16).forEach(({ colour, seed, land }, i) => {
-      const [x, y] = cellOf(colour, seed, land);
-      this.targets.setMatrixAt(i, matrix.compose(new Vector3(x - 7, 0.035, y - 7), flat, one));
-    });
+    this.moves = moves;
+    this.focused = undefined;
+    this.preview(moves);
     this.movable = chosen;
     if (chosen.length > 0 && !calm()) this.nudge = setInterval(() => void this.bounce(), 1500);
     this.rings.count = chosen.length;
-    this.targets.count = Math.min(16, moves.length);
-    this.rings.instanceMatrix.needsUpdate = this.targets.instanceMatrix.needsUpdate = true;
+    this.rings.instanceMatrix.needsUpdate = true;
+    this.stage.redraw();
+  }
+
+  focus(move?: Move) {
+    if (move?.colour === this.focused?.colour && move?.seed === this.focused?.seed) return;
+    this.focused = move;
+    this.preview(move ? [move] : this.moves);
+  }
+
+  private preview(moves: Move[]) {
+    const matrix = new Matrix4();
+    const ends = moves.filter((move, i) => moves.findIndex((other) => other.colour === move.colour && other.land === move.land) === i);
+    let marks = 0;
+    const mark = (place: Vector3, height: number, radius: number, colour: string) => {
+      this.marks.setMatrixAt(marks, matrix.compose(place.clone().setY(height), flat, one.clone().multiplyScalar(radius)));
+      this.marks.setColorAt(marks++, new Color(colour));
+    };
+    ends.forEach(({ colour, seed, from, land, captures }, i) => {
+      const at = (position: number) => {
+        const [x, y] = cellOf(colour, seed, position);
+        return new Vector3(x - 7, 0, y - 7);
+      };
+      const { hex } = colours[colour];
+      for (let position = Math.max(from + 1, 0); position < land; position++) {
+        mark(at(position), 0.03, 0.17, "#fff8e8");
+        mark(at(position), 0.035, 0.12, hex);
+      }
+      const end = at(land);
+      mark(end, 0.04, 0.47, captures.length > 0 ? "#e0261a" : "#fff8e8");
+      mark(end, 0.045, 0.39, captures.length > 0 ? "#fff8e8" : hex);
+      const taken = this.seeds.some(({ position }) => Math.hypot(position.x - end.x, position.z - end.z) < 0.4);
+      const size = land === home ? 0.62 : 0.9;
+      this.ghosts.setMatrixAt(i, matrix.compose(end.setY(taken ? 1.25 : 0.06), upright, new Vector3(size, size, size)));
+      this.ghosts.setColorAt(i, new Color(hex));
+    });
+    this.marks.count = marks;
+    this.ghosts.count = ends.length;
+    for (const mesh of [this.marks, this.ghosts]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
     this.stage.redraw();
   }
 
@@ -264,7 +308,7 @@ export class Table {
 
   async move(move: Move, after: State, onStep: (kind: "hop" | "enter" | "knockOut", step: number) => void) {
     this.movable = [];
-    const { colour, seed, from, land, to, captures } = move;
+    const { colour, seed, from, land, captures } = move;
     const piece = this.seeds.find((other) => other.colour === colour && other.seed === seed)!;
     const spots = from === yard ? [0] : Array.from({ length: land - from }, (_, i) => from + i + 1);
     const hop = async (target: Vector3, height: number, duration: number, scale = 1) => {
@@ -299,7 +343,6 @@ export class Table {
       });
     });
     await Promise.all(sent);
-    if (to !== land) await hop(this.resting(after, move).spot, 3, 620, 0.62);
     const goals = this.seeds.map((item) => this.resting(after, item));
     const starts = this.seeds.map(({ position, scale }) => ({ position: position.clone(), scale }));
     await this.stage.animate(120, (t) => {

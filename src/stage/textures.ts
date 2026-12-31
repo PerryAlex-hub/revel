@@ -1,5 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import { columns, isSafe, size, track, yards } from "../ludo/layout.ts";
+import { columns, size, track, yards } from "../ludo/layout.ts";
 import { colours, indigo, ivory } from "../palette.ts";
 
 type Draw = CanvasRenderingContext2D;
@@ -110,9 +110,9 @@ function boardShapes(context: Draw, n: number, paint: (kind: string, colour?: nu
     const start = starts.indexOf(index);
     tile(x, y, 0.045);
     paint(start >= 0 ? "lane" : "tile", start);
-    if (isSafe(index)) {
+    if (start >= 0) {
       star(context, (x + 0.5) * cell, (y + 0.5) * cell, cell * 0.32);
-      paint(start >= 0 ? "starLight" : "star");
+      paint("star");
     }
   });
   columns.forEach((cells, colour) => {
@@ -142,7 +142,7 @@ export function boardTextures(pixels: number) {
     const next = random(3);
     boardShapes(context, n, (kind, index = -1) => {
       const own = index >= 0 ? colours[index].hex : ivory;
-      context.fillStyle = kind === "tile" || kind === "inner" || kind === "starLight" ? ivory : kind === "star" ? "#9a7a55" : own;
+      context.fillStyle = kind === "tile" || kind === "inner" || kind === "star" ? ivory : own;
       context.fill();
       if (kind === "well") {
         context.fillStyle = "rgb(20 8 0 / 0.22)";
@@ -159,7 +159,7 @@ export function boardTextures(pixels: number) {
     context.fillStyle = "#000";
     context.fillRect(0, 0, n, n);
     boardShapes(context, n, (kind) => {
-      context.fillStyle = { yard: "#bbb", inner: "#888", well: "#333", star: "#777", starLight: "#777" }[kind] ?? "#bbb";
+      context.fillStyle = { yard: "#bbb", inner: "#888", well: "#333", star: "#777" }[kind] ?? "#bbb";
       context.fill();
     });
   });

@@ -35,7 +35,6 @@ export const yards: Cell[] = [[0, 0], [9, 0], [9, 9], [0, 9]];
 const homes: Cell[] = [[6.15, 7], [7, 6.15], [7.85, 7], [7, 7.85]];
 
 export const trackIndex = (colour: number, position: number) => (colour * 13 + position) % lap;
-export const isSafe = (index: number) => index % 13 === 0 || index % 13 === 8;
 
 export function cellOf(colour: number, seed: number, position: number): Cell {
   if (position === yard) {

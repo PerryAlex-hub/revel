@@ -6,7 +6,7 @@ import { home } from "./layout.ts";
 import { homeCount, legalMoves, type Move, play, roll, type State } from "./rules.ts";
 import { Table } from "./table.ts";
 
-export type View = { state: State; moves: Move[]; die?: number; busy: boolean; rolled: number[]; said: string; reward?: Reward };
+export type View = { state: State; moves: Move[]; die?: number; open: number[]; busy: boolean; rolled: number[]; said: string; reward?: Reward };
 export type Shout = { text: string; big: boolean; by?: number };
 
 const saved = "ludo";
@@ -68,6 +68,7 @@ export class Game {
   constructor(stage: Stage) {
     this.table = new Table(stage);
     this.table.dice.onKnock = (strength) => knock(strength);
+    stage.onPoint = (ray) => this.table.focus(ray && this.answer ? this.table.pick(ray, this.choices()) : undefined);
     stage.onTap = (ray) => {
       if (!this.state || !this.answer) return;
       if (this.state.phase === "roll") {
@@ -114,7 +115,7 @@ export class Game {
   }
 
   pickDie(die: number) {
-    if (!this.state || this.state.used[die]) return;
+    if (!this.state || !this.open.includes(die)) return;
     this.die = die;
     effects.tap();
     this.show();
@@ -122,6 +123,10 @@ export class Game {
 
   move(move: Move) {
     this.answer?.(move);
+  }
+
+  private get open(): number[] {
+    return [...new Set(legalMoves(this.state!).map(({ die }) => die))];
   }
 
   private choices(): Move[] {
@@ -132,9 +137,10 @@ export class Game {
   private show() {
     const state = this.state!;
     const human = !state.players[state.turn].bot;
-    const moves = human && !this.busy && this.answer ? this.choices() : [];
-    this.table.highlight(moves);
-    this.onChange({ state, moves, die: this.die, busy: this.busy || !this.answer, rolled: this.rolled, said: this.said, reward: this.reward });
+    const shown = human && !this.busy ? this.choices() : [];
+    const moves = this.answer ? shown : [];
+    this.table.highlight(shown);
+    this.onChange({ state, moves, die: this.die, open: this.open, busy: this.busy || !this.answer, rolled: this.rolled, said: this.said, reward: this.reward });
   }
 
   private get solo() {
@@ -163,7 +169,7 @@ export class Game {
       if (mine) this.speak(hit, "hit");
       else this.speak(turn, "knockOut");
     }
-    if (move.to === home) {
+    if (move.land === home) {
       if (mine) this.tally.home += 1;
       effects.home();
       this.table.cheer(move.colour, 1);
@@ -232,13 +238,12 @@ export class Game {
         this.die = undefined;
       } else {
         const moves = legalMoves(state);
-        const open = [...new Set(moves.map(({ die }) => die))];
-        if (this.die === undefined || !open.includes(this.die)) this.die = open[0];
+        if (this.die === undefined || !this.open.includes(this.die)) this.die = this.open[0];
         const same = moves.every((move) => move.colour === moves[0].colour && move.from === moves[0].from && state.dice[move.die] === state.dice[moves[0].die]);
         let move: Move;
         if (player.bot || same) {
           this.show();
-          await wait(player.bot ? 260 : 200);
+          await wait(player.bot ? 260 : 800);
           move = player.bot ? chooseMove(state) : moves[0];
         } else move = (await this.ask()) as Move;
         if (!live()) return;

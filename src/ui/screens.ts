@@ -111,7 +111,6 @@ export function startScreen(root: HTMLElement, resume: State | undefined, action
   let against: "computer" | "friends" = "computer";
   let dice: 1 | 2 = 2;
   let twoHouses = true;
-  let captureGoesHome = false;
   const houses = make(
     "label",
     { class: "switch" },
@@ -132,7 +131,7 @@ export function startScreen(root: HTMLElement, resume: State | undefined, action
           onsubmit: (event: Event) => {
             event.preventDefault();
             const players = setup(count, against, twoHouses);
-            actions.start(newGame(players, { dice, captureGoesHome }));
+            actions.start(newGame(players, { dice }));
           },
         },
         choice("against", "Play with", [["computer", "Computer"], ["friends", "Friends, one screen"]], against, (value) => (against = value)),
@@ -146,12 +145,6 @@ export function startScreen(root: HTMLElement, resume: State | undefined, action
           make("summary", {}, "House rules"),
           choice("dice", "Dice", [[1, "One"], [2, "Two"]], dice, (value) => (dice = value as 1 | 2)),
           houses,
-        make(
-          "label",
-          { class: "switch" },
-          make("input", { type: "checkbox", role: "switch", onchange: (event: Event) => (captureGoesHome = (event.target as HTMLInputElement).checked) }),
-          make("span", {}, "Knock-out bonus", make("small", {}, "Land on a rival's seed and it goes back to the start. With this on, your own seed also jumps straight to the finish.")),
-        ),
         ),
         make("button", { class: "main", type: "submit" }, resume ? "Start a new game" : "Start playing"),
         resume && make("button", { type: "button", onclick: () => actions.start(resume, savedTally()) }, "Continue last game"),
@@ -204,7 +197,7 @@ export function gameScreen(root: HTMLElement, actions: Actions) {
     hush = setTimeout(() => (bubble.hidden = true), 2400);
   };
 
-  const show = ({ state, moves, die, busy, rolled, said: news, reward }: View) => {
+  const show = ({ state, moves, die, open, busy, rolled, said: news, reward }: View) => {
     const player = state.players[state.turn];
     people.replaceChildren(
       ...state.players.map((one, i) =>
@@ -220,12 +213,12 @@ export function gameScreen(root: HTMLElement, actions: Actions) {
     );
     const mine = !player.bot && !busy;
     const yours = player.name === "You" ? "Your turn" : `${player.name}'s turn`;
-    said.textContent = news || (mine ? (state.phase === "roll" ? `${yours} to roll` : "Tap a seed to move it") : player.bot ? `${player.name} is playing` : "");
+    said.textContent = news || (mine ? (state.phase === "roll" ? `${yours} to roll` : `Tap a seed to move it ${state.dice[die!]} ${state.dice[die!] === 1 ? "step" : "steps"}`) : player.bot ? `${player.name} is playing` : "");
     const choosing = mine && state.phase === "move";
     dice.hidden = !choosing || state.dice.length < 2;
     dice.replaceChildren(
       ...rolled.map((value, i) =>
-        make("button", { type: "button", "aria-pressed": i === die ? "true" : "false", disabled: state.used[i] ?? true, onclick: () => actions.pickDie(i) }, String(value)),
+        make("button", { type: "button", "aria-pressed": i === die ? "true" : "false", disabled: !open.includes(i), "aria-label": open.includes(i) || state.used[i] ? undefined : `${value}, no seed can use it`, onclick: () => actions.pickDie(i) }, String(value)),
       ),
     );
     rollButton.hidden = choosing || state.phase === "over";
@@ -233,7 +226,7 @@ export function gameScreen(root: HTMLElement, actions: Actions) {
     rollButton.disabled = !(mine && state.phase === "roll");
     list.replaceChildren(
       ...moves.map((move) =>
-        make("button", { type: "button", onclick: () => actions.move(move) }, `Move ${colours[move.colour].name} seed ${move.seed + 1}${move.to === home ? " home" : ` ${state.dice[move.die]} steps`}`),
+        make("button", { type: "button", onclick: () => actions.move(move) }, `Move ${colours[move.colour].name} seed ${move.seed + 1}${move.land === home ? " home" : ` ${state.dice[move.die]} steps`}`),
       ),
     );
     root.toggleAttribute("data-over", state.phase === "over");

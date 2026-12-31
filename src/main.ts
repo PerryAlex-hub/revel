@@ -12,7 +12,7 @@ const loading = document.querySelector<HTMLElement>("#loading")!;
 function open() {
   const stage = new Stage(document.querySelector("#canvas")!);
   const game = new Game(stage);
-  const demo = newGame([0, 1, 2, 3].map((colour) => ({ name: "", bot: true, colours: [colour] })), { dice: 2, captureGoesHome: false });
+  const demo = newGame([0, 1, 2, 3].map((colour) => ({ name: "", bot: true, colours: [colour] })), { dice: 2 });
   demo.seeds = [[-1, 4, 23, -1], [-1, -1, 11, 53], [2, -1, -1, 30], [-1, 8, 17, 56]];
 
   const fit = () => {

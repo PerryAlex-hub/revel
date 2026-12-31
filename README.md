@@ -11,7 +11,8 @@
 - Play against the computer, or with up to four friends on one screen.
 - Turn the board all the way round, zoom in on any square and move across it.
 - Earn points, levels and badges against the computer, and unlock new cloths and seeds.
-- Choose one or two dice, one or two houses each, and a bonus for knocking out a rival.
+- Choose one or two dice, and one or two houses each.
+- See where each seed will land before you move it.
 - Works on phones, tablets and laptops, by touch, mouse or keyboard.
 - Your game is saved in your browser, so you can close the page and continue later.
 

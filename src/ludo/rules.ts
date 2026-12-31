@@ -1,6 +1,6 @@
-import { home, isSafe, lastTrack, trackIndex, yard } from "./layout.ts";
+import { home, lastTrack, trackIndex, yard } from "./layout.ts";
 
-export type Rules = { dice: 1 | 2; captureGoesHome: boolean };
+export type Rules = { dice: 1 | 2 };
 export type Player = { name: string; bot: boolean; colours: number[] };
 export type State = {
   rules: Rules;
@@ -13,7 +13,7 @@ export type State = {
   phase: "roll" | "move" | "over";
 };
 export type Captured = { colour: number; seed: number };
-export type Move = { colour: number; seed: number; die: number; from: number; land: number; to: number; captures: Captured[] };
+export type Move = { colour: number; seed: number; die: number; from: number; land: number; captures: Captured[] };
 
 export function newGame(players: Player[], rules: Rules, first = 0): State {
   const playing = new Set(players.flatMap(({ colours }) => colours));
@@ -40,8 +40,7 @@ export function legalMoves(state: State): Move[] {
         const land = landing(from, value);
         if (land === undefined) return [];
         const captures = capturesAt(state, mine, colour, land);
-        const to = captures.length > 0 && state.rules.captureGoesHome ? home : land;
-        return [{ colour, seed, die, from, land, to, captures }];
+        return [{ colour, seed, die, from, land, captures }];
       }),
     );
   });
@@ -50,14 +49,17 @@ export function legalMoves(state: State): Move[] {
 function capturesAt({ seeds }: State, mine: number[], colour: number, land: number): Captured[] {
   if (land > lastTrack) return [];
   const index = trackIndex(colour, land);
-  if (isSafe(index)) return [];
-  return seeds.flatMap((positions, other) =>
+  const rivals = seeds.flatMap((positions, other) =>
     mine.includes(other)
       ? []
       : positions.flatMap((position, seed) =>
-          position >= 0 && position <= lastTrack && trackIndex(other, position) === index ? [{ colour: other, seed }] : [],
+          position >= 0 && position <= lastTrack && trackIndex(other, position) === index ? [{ colour: other, seed, position }] : [],
         ),
   );
+  return rivals
+    .sort((a, b) => b.position - a.position)
+    .slice(0, 1)
+    .map(({ colour: other, seed }) => ({ colour: other, seed }));
 }
 
 function endTurn(state: State): State {
@@ -81,7 +83,7 @@ export function play(state: State, move: Move): State {
   const known = legalMoves(state).find(({ colour, seed, die }) => colour === move.colour && seed === move.seed && die === move.die);
   if (!known) throw new Error("That move isn't allowed.");
   const seeds = state.seeds.map((positions) => [...positions]);
-  seeds[known.colour][known.seed] = known.to;
+  seeds[known.colour][known.seed] = known.land;
   for (const { colour, seed } of known.captures) seeds[colour][seed] = yard;
   const next: State = { ...state, seeds, used: state.used.map((used, die) => used || die === known.die) };
   const player = next.players[next.turn];
