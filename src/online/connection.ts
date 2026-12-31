@@ -70,6 +70,7 @@ export class Connection {
   private tries = 0;
   private retry?: ReturnType<typeof setTimeout>;
   private doubt?: ReturnType<typeof setTimeout>;
+  private due = 0;
   private beat?: ReturnType<typeof setInterval>;
 
   constructor(code: string, name: string) {
@@ -120,7 +121,11 @@ export class Connection {
   }
 
   private expect(time: number) {
-    this.doubt ??= setTimeout(() => {
+    const due = Date.now() + time;
+    if (this.doubt && this.due <= due) return;
+    clearTimeout(this.doubt);
+    this.due = due;
+    this.doubt = setTimeout(() => {
       this.doubt = undefined;
       this.onBroken(true);
       this.open();
