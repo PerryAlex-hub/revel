@@ -138,11 +138,11 @@ export class Table {
     const kicking = this.side === "kicker";
     const at = kicking
       ? new Vector3(0, portrait ? 2.6 : 3, (portrait ? 5.6 : 7) - zoom * 0.8 + after * 0.6)
-      : new Vector3(0, portrait ? 4.7 : 3.7, far - (portrait ? 14 : 10));
+      : new Vector3(0, portrait ? 4.4 : 3.5, far - (portrait ? 12 : 9.5));
     const away = Math.abs(at.z - far);
     const open = 1 - (insets.left + insets.right) / Math.max(1, stage.renderer.domElement.clientWidth);
     const needs = Math.max(4.1 / (away * camera.aspect * open), (kicking ? 4.9 : 3.5) / away);
-    this.stage.eye = { at, to: new Vector3(0, kicking ? 0.9 : portrait ? 2.9 : 1.6, far), fov: (Math.atan(needs) * 360) / Math.PI };
+    this.stage.eye = { at, to: new Vector3(0, kicking ? 0.9 : portrait ? 3.3 : 1.7, far), fov: (Math.atan(needs) * 360) / Math.PI };
     this.stadium.look(kicking);
     const fog = stage.scene.fog as unknown as { near: number; far: number };
     [fog.near, fog.far] = [34, 110];
@@ -300,14 +300,14 @@ export class Table {
       return at >= moves.length - 1 ? moves[moves.length - 1] : between(moves[i], moves[i + 1], at - i);
     };
     let steps = 0;
-    const planted = [31, 42, 51, 58];
+    const planted = [40, 57];
     await stage.animate(quick ? 1 : ((hit - starts) / rate / quicker) * 1000, (t) => {
       if (!live()) return;
       const at = starts + (hit - starts) * t;
       shooter.pose(frame(at));
       if (!quick && at > planted[steps]) {
         steps += 1;
-        this.onSound("step", 0.5 + steps * 0.12);
+        this.onSound("step", this.side === "kicker" ? 0.1 + steps * 0.12 : 0.1);
       }
       this.stand(Math.abs(Math.sin(t * 9)) * 0.8, Math.sin(t * 5) * 0.9);
       if (this.side === "kicker") {

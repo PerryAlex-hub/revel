@@ -1,8 +1,10 @@
 import type { GameName } from "../games.ts";
 import type { Song } from "./composer.ts";
+import { isRecorded, type Recorded, recordingOf } from "./recorded.ts";
 
 type Channel = "music" | "effects";
 let context: AudioContext | undefined;
+type Part = { clip: AudioBuffer; from: number; long: number };
 type Playing = { name: GameName; lively: GainNode; stop: () => void };
 let song: Playing | undefined;
 let wanted: GameName | undefined;
@@ -65,7 +67,8 @@ export function quiet() {
 
 function loadMusic(name: GameName) {
   asked = name;
-  const ready = (data: Song) => wanted === name && begin(name, data);
+  if (isRecorded(name)) return void fetchMusic(name);
+  const ready = (data: Song) => wanted === name && begin(name, held(data.base, data.rate), held(data.lively, data.rate));
   const here = () => void import("./composer.ts").then(({ compose }) => ready(compose(name)));
   try {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -80,18 +83,34 @@ function loadMusic(name: GameName) {
   }
 }
 
-function begin(name: GameName, data: Song) {
+async function fetchMusic(name: Recorded) {
+  const { base, lively, bars, livelyBars, tempo, loud } = recordingOf(name);
+  const clips = await loadClips({ base, lively });
+  if (!clips.base || !clips.lively) {
+    if (asked === name) asked = undefined;
+    return;
+  }
+  const part = (clip: AudioBuffer, bars: number): Part => ({ clip, from: 0.1, long: (bars * 240) / tempo });
+  if (wanted === name) begin(name, part(clips.base, bars), part(clips.lively, livelyBars), loud);
+}
+
+function held(track: Song["base"], rate: number): Part {
+  const clip = context!.createBuffer(2, track[0].length, rate);
+  track.forEach((side, i) => clip.copyToChannel(side as Float32Array<ArrayBuffer>, i));
+  return { clip, from: 0, long: clip.duration };
+}
+
+function begin(name: GameName, base: Part, extra: Part, strength = 1) {
   song?.stop();
   const start = context!.currentTime + 0.1;
   const all = context!.createGain();
+  all.gain.value = strength;
   all.connect(volume.music!);
   const sources: AudioBufferSourceNode[] = [];
-  const play = (track: Song["base"], loud: number) => {
-    const buffer = context!.createBuffer(2, track[0].length, data.rate);
-    track.forEach((side, i) => buffer.copyToChannel(side as Float32Array<ArrayBuffer>, i));
+  const play = ({ clip, from, long }: Part, loud: number) => {
     const source = context!.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
+    source.buffer = clip;
+    Object.assign(source, { loop: true, loopStart: from, loopEnd: from + long });
     const gain = context!.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(loud, start, 0.8);
@@ -100,8 +119,8 @@ function begin(name: GameName, data: Song) {
     sources.push(source);
     return gain;
   };
-  play(data.base, 1);
-  const lively = play(data.lively, lifted ? 0.7 : 0);
+  play(base, 1);
+  const lively = play(extra, lifted ? 0.7 : 0);
   const stop = () => {
     for (const source of sources) source.stop();
     all.disconnect();

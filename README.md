@@ -154,14 +154,14 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/online` | Rooms, messages and the connection for online play |
 | `server/worker.ts` | The server: it keeps each room and passes moves along |
 | `src/stage` | The camera, light, dice and textures that every game will share |
-| `src/audio` | The sound effects and a song for each game, made by code, and the player for recorded sounds |
-| `scripts` | Makes the file that saves the site for playing offline. `scripts/players` builds the footballers in Blender, and `scripts/sounds` mixes the football recordings |
+| `src/audio` | The sound effects and a song for each game, and the player for recorded sounds and music |
+| `scripts` | Makes the file that saves the site for playing offline. `scripts/players` builds the footballers in Blender, and `scripts/sounds` mixes the football recordings, and `scripts/music` plays the football song |
 | `src/profile.ts` | Points, levels, badges and unlocks |
 | `src/ui` | The React parts that every game shares: menus, buttons and the 3D room |
 
 - **The dice are fair.** Secure random numbers pick the result first. Then a physics engine throws the dice, and each one is turned so that the picked number lands on top.
 - **Almost everything is made by code.** The wood, cloth and boards are drawn in code, and the music is played by code too. The pictures on the homepage were taken from the games.
-- **Penalty shootout is the exception.** Its players were made in Blender, its run-up and kick come from a real person's recorded movement, and its sounds are recordings. [CREDITS.md](CREDITS.md) says where each part came from.
+- **Penalty shootout is the exception.** Its players were made in Blender, its run-up and kick come from a real person's recorded movement, its sounds are recordings, and its song is played on recorded instruments. [CREDITS.md](CREDITS.md) says where each part came from.
 - **The keeper always gets time to react.** Online, the ball slows near the goal on the shooter's screen until the keeper's dive arrives, so a slow connection doesn't cost a save.
 - **The menu comes first.** Every page is built in advance, so the menu appears before the 3D has loaded.
 - **It rests when nothing moves.** A new picture is drawn only when something changes, which saves battery.

@@ -23,10 +23,13 @@ These recordings are from [Freesound](https://freesound.org), collected in [FSD5
 | [flapping cloth](https://freesound.org/s/280205/) | memuse |
 | [thump (on carpet)](https://freesound.org/s/133282/) | animationIsaac |
 | [Landing_Forest_1](https://freesound.org/s/422751/) | KieranKeegan |
-| [Running in place Dirt Tennis Shoes](https://freesound.org/s/319224/) | worthahep88 |
 | [Maraca_05](https://freesound.org/s/369419/) | _vk |
 | [Stadium Crowd](https://freesound.org/s/274516/) | stomachache |
 | [goalloop](https://freesound.org/s/113698/) | huubjeroen |
 | [Crowd Cheer](https://freesound.org/s/397434/) | FoolBoyMedia |
 | [Sighs2_ses1](https://freesound.org/s/25281/) | freesound |
 | [Crowd Oooh](https://freesound.org/s/324890/) | Adam_N |
+
+## Music
+
+The song in Penalty shootout was written for Revel in `scripts/music/penalty-shootout.py`, and the script plays it on recorded instruments from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL), which is released under CC0. The bass and the kick drum are made by the script.
