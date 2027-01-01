@@ -1,6 +1,7 @@
 import type { Table } from "../online/table.ts";
+import { targets } from "../play/match.ts";
 import { chooseGuess } from "./bot.ts";
-import { type Guess, guess, keepSecret, matchOver, newGame, randomCode, scored, type State, targets } from "./rules.ts";
+import { type Guess, guess, keepSecret, newGame, randomCode, type State } from "./rules.ts";
 
 export type Options = { length: 3 | 4; target: number };
 export type Action = { kind: "secret" | "guess"; code: number[] };
@@ -11,10 +12,7 @@ export const hidden = -1;
 export const table: Table<State, Options, Action, Event> = {
   seats: [2, 2],
   options: (given) => ({ length: given.length === 3 ? 3 : 4, target: targets.find((target) => target === given.target) ?? targets[0] }),
-  begin(names, { length, target }, first, random, last) {
-    const before = last && !matchOver(scored(last)) ? scored(last).wins : undefined;
-    return newGame(names.map((name) => ({ name })), length, random, first, target, before);
-  },
+  begin: (names, { length, target }, first, random, last) => newGame(names.map((name) => ({ name })), length, random, first, target, last),
   act(state, who, { kind, code }) {
     if (!Array.isArray(code)) throw new Error("That number can't be used");
     if (kind === "secret") return { state: keepSecret(state, code, who), event: { kind, by: who } };

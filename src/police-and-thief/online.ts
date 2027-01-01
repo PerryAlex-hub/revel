@@ -1,12 +1,13 @@
 import type { Table } from "../online/table.ts";
+import { inRounds } from "../play/match.ts";
 import { chooseMove, chooseSearch } from "./bot.ts";
-import { type Looked, type Move, move, newGame, search, type State, unknown } from "./rules.ts";
+import { type Looked, type Move, move, newGame, search, type State, unknown, winner } from "./rules.ts";
 
 export type Options = { most: 6 | 9 };
 export type Action = { kind: "go"; house: number };
 export type Event = Move | Looked;
 
-export const table: Table<State, Options, Action, Event> = {
+const round: Table<State, Options, Action, Event> = {
   seats: [2, 2],
   options: ({ most }) => ({ most: most === 6 ? 6 : 9 }),
   begin: (names, { most }, first) => newGame(names.map((name) => ({ name, bot: false })), most, first),
@@ -20,3 +21,5 @@ export const table: Table<State, Options, Action, Event> = {
   waiting: ({ phase, turn }) => (phase === "over" ? [] : [turn]),
   hide: (state, who) => (who === state.thief || state.phase === "over" ? state : { ...state, path: state.path.map(() => unknown) }),
 };
+
+export const table = inRounds(round, winner);

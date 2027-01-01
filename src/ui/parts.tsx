@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { matchOver, noLimit, winsOf } from "../play/match.ts";
 import { effects, isOn, setOn } from "../audio/sound.ts";
 import { badges, cloths, finishes, levelOf, loadProfile, pointsFor, type Profile, type Reward, saveProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
@@ -107,16 +108,17 @@ export function Choice<T extends string | number>({ name, label, options, value,
   );
 }
 
-export type Seat = { name: string; score: string; about: string; done: number; dots?: string[] };
+export type Seat = { name: string; score: string; about: string; done: number; dots?: string[]; won?: string };
 
 export function People({ seats, turn }: { seats: Seat[]; turn?: number }) {
   return (
     <ul className="people">
-      {seats.map(({ name, score, about, done, dots = [] }, i) => (
+      {seats.map(({ name, score, about, done, dots = [], won }, i) => (
         <li key={name} aria-current={i === turn ? "true" : undefined}>
           <span className="dots">{dots.map((shade) => <i key={shade} style={{ background: shade }} />)}</span>
           <span className="name">{name}</span>
           <span className="count" aria-label={about}>{score}</span>
+          {won !== undefined && <span className="won" aria-label={`${won} rounds won`}>{won}</span>}
           <span className="track"><i style={{ width: `${done * 100}%` }} /></span>
         </li>
       ))}
@@ -183,6 +185,27 @@ export function Over({ title, note, score, reward, children }: { title: string; 
     </div>
   );
 }
+
+type Scored = { players: { name: string }[]; phase: string; wins?: number[]; target?: number };
+
+export const outOf = (wins: number, target?: number) => (target ? `${wins}/${target}` : String(wins));
+
+export function Score({ state }: { state: Scored }) {
+  const { players, target } = state;
+  const wins = winsOf(state);
+  return (
+    <>
+      <p className="tally" aria-label={`Score: ${players.map(({ name }, i) => `${name} ${wins[i]}`).join(", ")}`}>
+        <span>{players[0].name}</span> <b>{wins[0]} – {wins[1]}</b> <span>{players[1].name}</span>
+      </p>
+      {Boolean(target) && !matchOver(state) && <p className="aim">First to {target} wins the match</p>}
+    </>
+  );
+}
+
+export const ScoreTarget = ({ value, change }: { value: number; change: (target: number) => void }) => (
+  <Choice name="target" label="First to" options={[[3, "3 wins"], [5, "5 wins"], [noLimit, "No limit"]]} value={value} change={change} />
+);
 
 export function Looks({ dress, done, pieces }: { dress: () => void; done: () => void; pieces?: string }) {
   const [profile, setProfile] = useState<Profile>(loadProfile);

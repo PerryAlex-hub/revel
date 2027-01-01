@@ -1,7 +1,8 @@
 "use client";
 
+import { winsOf } from "../play/match.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
-import { Choice, People } from "../ui/parts.tsx";
+import { Choice, outOf, People } from "../ui/parts.tsx";
 import type { Game } from "./game.ts";
 import type { Action, Event, Options } from "./online.ts";
 import { houses, newGame, side, type State, steps, undone, winner } from "./rules.ts";
@@ -27,7 +28,7 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
   const open = phase === "move" ? steps(path) : Array.from({ length: houses }, (_, i) => i);
   return (
     <>
-      <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => ({ name: `${name}${!over && i === thief ? " (thief)" : ""}`, score: nights[i] === undone ? "" : String(nights[i]), about: nights[i] === undone ? "" : "nights free", done: (i === thief && !over ? searches.length : Math.max(0, nights[i])) / most }))} />
+      <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => ({ name: `${name}${!over && i === thief ? " (thief)" : ""}`, score: nights[i] === undone ? "" : String(nights[i]), about: nights[i] === undone ? "" : "nights free", done: (i === thief && !over ? searches.length : Math.max(0, nights[i])) / most, won: outOf(winsOf(state)[i], state.target) }))} />
       {!over && (
         <div className="actions">
           <p className="night">Night {Math.min(most, phase === "move" ? path.length + 1 : path.length)} of {most}</p>
@@ -50,6 +51,7 @@ export const PoliceAndThief = createScreen<State, Action, Event, Options, Game>(
   pieces: "Pieces",
   layout: "town",
   seats: [2],
+  rounds: true,
   options: { most: 9 },
   demo,
   help: (
