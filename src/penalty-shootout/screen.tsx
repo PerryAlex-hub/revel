@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { colours } from "../palette.ts";
 import { winsOf } from "../play/match.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
@@ -43,40 +43,72 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
   const over = phase === "over";
   const player = players[turn];
   const keeping = phase === "dive";
+  const [bend, setBend] = useState<-1 | 0 | 1>(0);
+  const meter = useRef<HTMLDivElement>(null);
+  const shooting = !busy && !covered && !keeping;
+
+  useEffect(() => game?.turnBall(bend), [bend, game]);
+
+  useEffect(() => {
+    if (!game) return;
+    game.onPower = (power) => {
+      if (!meter.current) return;
+      meter.current.hidden = power === undefined;
+      meter.current.style.setProperty("--power", String(power ?? 0));
+    };
+    return () => {
+      game.onPower = () => {};
+    };
+  }, [game]);
 
   useLayoutEffect(() => {
     if (busy || covered) return;
+    const held = new Set<string>();
+    let leap: ReturnType<typeof setTimeout> | undefined;
     const type = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLButtonElement) return;
       const move = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.25], ArrowDown: [0, -0.25] }[event.key];
-      if (move) game?.nudge(move[0], move[1]);
+      if (move && keeping) {
+        held.add(event.key);
+        leap ??= setTimeout(() => game?.nudge(Number(held.has("ArrowRight")) - Number(held.has("ArrowLeft")), Number(held.has("ArrowUp")) - Number(held.has("ArrowDown"))), 70);
+      } else if (move) game?.nudge(move[0], move[1]);
       else if (event.key === " ") game?.go();
       else return;
       event.preventDefault();
     };
     addEventListener("keydown", type);
-    return () => removeEventListener("keydown", type);
-  }, [busy, covered, game]);
+    return () => {
+      clearTimeout(leap);
+      removeEventListener("keydown", type);
+    };
+  }, [busy, covered, keeping, game]);
 
   const prompt = () => {
     if (busy && said) return said;
-    if (player.bot) return keeping ? `${player.name} is choosing where to dive` : `${player.name} is about to shoot`;
+    if (player.bot) return keeping ? "" : `${player.name} is about to shoot`;
     if (busy) return "";
-    if (covered) return `Pass the screen to ${player.name}, the keeper. ${players[kicker].name}, look away`;
-    const text = keeping ? "You're in goal. Tap where to dive" : "Swipe to where you want the ball";
+    if (covered) return `${players[kicker].name} has aimed. Pass the screen to ${player.name}, the keeper`;
+    const text = keeping ? "Watch the ball, then swipe to dive!" : "Hold and drag up to aim. Let go to shoot";
     return player.name === "You" ? text : `${player.name}: ${text}`;
   };
   return (
     <>
       <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => ({ name, score: String(goals(state, i)), about: "goals", done: 0, dots: [dots[i]], won: outOf(winsOf(state)[i], state.target) }))} />
       {!over && <Kicks state={state} />}
+      <div className="power" ref={meter} hidden aria-hidden="true"><i /></div>
       {!over && (
         <div className="actions">
           {sudden(state) && !busy && !covered && <p className="night">Sudden death</p>}
           <p className="said" role="status">{prompt()}</p>
+          {shooting && (
+            <div className="bend" role="group" aria-label="Bend the ball">
+              <b>Bend</b>
+              {([[-1, "Left"], [0, "Straight"], [1, "Right"]] as const).map(([value, name]) => <button key={value} type="button" aria-pressed={bend === value} onClick={() => setBend(value)}>{name}</button>)}
+            </div>
+          )}
           {covered && !busy && <button className="main ready" type="button" onClick={() => game?.peek()}>I&apos;m {player.name}</button>}
           <div className="moves">
-            {!busy && !covered && spots.map(([name, x, y]) => <button key={name} type="button" onClick={() => game?.go({ x: keeping ? -x : x, y })}>{keeping ? "Dive" : "Shoot"}: {name.toLowerCase()}</button>)}
+            {!busy && !covered && spots.map(([name, x, y]) => <button key={name} type="button" onClick={() => game?.pick({ x, y })}>{keeping ? "Dive" : "Shoot"}: {name.toLowerCase()}</button>)}
           </div>
         </div>
       )}
@@ -86,7 +118,7 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
 
 export const PenaltyShootout = createScreen<State, Action, Event, { most: number; level: Level }, Game>({
   id: "penalty-shootout",
-  line: "Swipe to shoot. Then get in goal.",
+  line: "Pick your corner. Then get in goal.",
   label: "A football goal in a full stadium",
   pieces: "Ball",
   layout: "lane",
@@ -96,14 +128,15 @@ export const PenaltyShootout = createScreen<State, Action, Event, { most: number
   demo,
   help: (
     <>
-      <p>You take turns to shoot and to keep goal. The keeper picks where to dive first, and the kicker never sees it.</p>
-      <p><b>To shoot,</b> swipe from the ball to where you want it. A faster swipe is harder to save but easier to miss. Bend your swipe and the ball bends too.</p>
-      <p><b>In goal,</b> tap where you want to dive, or drag and let go. White rings show where your rival has shot before.</p>
-      <p>Most goals wins. If it&apos;s level at the end, you go on one kick each until someone is ahead. The normal and sharp computers remember where you like to shoot.</p>
-      <p>On a keyboard, use the arrows to aim, then the space bar.</p>
+      <p>You take turns to shoot and to keep goal. Most goals wins. If it&apos;s level at the end, you go on one kick each until someone is ahead.</p>
+      <p><b>To shoot,</b> hold and drag up. The line shows where the ball will go. The circle shows how far off it could land, and it grows with power. Power goes up and down while you hold, so let go when you like it. In a hurry? A quick flick shoots too.</p>
+      <p><b>To bend it,</b> choose left or right first, or curve your flick.</p>
+      <p><b>In goal,</b> watch the ball and swipe the way you want to dive. Swipe up to reach the top corners. Dive too late and you won&apos;t reach it.</p>
+      <p>The normal and sharp computers remember where you like to shoot.</p>
+      <p>On a keyboard, aim with the arrows, press space to start the power and space again to shoot. In goal, the arrows dive, and two arrows together reach the corners.</p>
     </>
   ),
-  load: () => import("./game.ts").then(({ Game }) => Game),
+  load: () => import("./game.ts").then(({ prepare }) => prepare()),
   begin: (people, { most, level }, first, last) => newGame(people, last?.most ?? most, first, last?.level ?? level),
   Fields: ({ options, change, against }) => (
     <>
