@@ -57,10 +57,11 @@ export function sit(room: Room, token: string, name: string): number {
 
 export function begin(room: Room, random: Random, now: number) {
   const table = tables[room.game];
+  const last = room.seats.some(({ left }) => left) ? undefined : room.state;
   room.seats = room.seats.filter(({ left }) => !left);
   if (room.seats.length < table.seats[0]) throw new Refused("Wait for someone to join.");
   const names = room.seats.map(({ name }) => name);
-  room.state = table.begin(names, room.options, room.match % names.length, random);
+  room.state = table.begin(names, room.options, room.match % names.length, random, last);
   for (const seat of room.seats) seat.covered = false;
   Object.assign(room, { match: room.match + 1, count: 0, since: now, again: [] });
 }
@@ -69,7 +70,8 @@ export const waiting = (room: Room) => (room.state ? tables[room.game].waiting(r
 export const finished = (room: Room) => Boolean(room.state) && waiting(room).length === 0;
 
 export function act(room: Room, who: number, count: number, action: unknown, random: Random, now: number): Played {
-  if (!room.state || count !== room.count || !action || typeof action !== "object") throw new Refused("That came too late.");
+  const inTime = count === room.count || (count < room.count && tables[room.game].anyOrder?.(room.state, action));
+  if (!room.state || !inTime || !action || typeof action !== "object") throw new Refused("That came too late.");
   const { state, event } = tables[room.game].act(room.state, who, action, random);
   Object.assign(room, { state, count: room.count + 1, since: now });
   return { count: room.count, event, state, waiting: waiting(room) };

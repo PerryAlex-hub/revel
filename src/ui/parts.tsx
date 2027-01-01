@@ -164,11 +164,12 @@ function Bubble({ text, by }: Shout) {
   return <p className="bubble" ref={bubble}>{text}</p>;
 }
 
-export function Over({ title, note, reward, children }: { title: string; note: string; reward?: Reward; children: ReactNode }) {
+export function Over({ title, note, score, reward, children }: { title: string; note: string; score?: ReactNode; reward?: Reward; children: ReactNode }) {
   return (
     <div className="over">
       <h2>{title}</h2>
       <p>{note}</p>
+      {score}
       {reward && (
         <>
           <p className="points">+{reward.points} points</p>

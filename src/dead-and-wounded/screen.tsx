@@ -9,7 +9,7 @@ import { Back, Choice, LevelBar, Looks, Over, People, TableControls, useShouts }
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./game.ts";
 import type { Action, Event } from "./online.ts";
-import { type Level, newGame, type State } from "./rules.ts";
+import { type Level, matchOver, newGame, nextRound, noLimit, scored, type State } from "./rules.ts";
 import { savedGame } from "./save.ts";
 
 const load = () => import("./game.ts").then(({ Game }) => Game);
@@ -23,13 +23,16 @@ const demo: State = {
   turn: 0,
   starter: 0,
   phase: "guess",
+  wins: [1, 0],
+  target: 3,
 };
 
 const flip = (at: number, me: number) => (me === 0 ? at : 1 - at);
 const wear: Wear<Event, State> = {
-  state(state, me) {
+  state(given, me) {
+    const state = scored(given);
     const players = [state.players[me], state.players[1 - me]].map((player, i): State["players"][number] => (i === 0 ? { ...player, name: "You" } : { ...player, bot: "normal" }));
-    return { ...state, players, turn: state.phase === "secret" ? 0 : flip(state.turn, me), starter: flip(state.starter, me) };
+    return { ...state, players, turn: state.phase === "secret" ? 0 : flip(state.turn, me), starter: flip(state.starter, me), wins: [state.wins[me], state.wins[1 - me]] };
   },
   event: (event, me) => ({ ...event, by: flip(event.by, me) }),
   place: flip,
@@ -101,6 +104,7 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
   const offline = useOffline();
   const [level, setLevel] = useState<Level>("normal");
   const [length, setLength] = useState(4);
+  const [target, setTarget] = useState(3);
   const [saved, setSaved] = useState<State>();
   const [points, setPoints] = useState<number>();
 
@@ -120,11 +124,11 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
         onSubmit={(event) => {
           event.preventDefault();
           if (against === "online") {
-            void online.create({ length }, clean);
+            void online.create({ length, target }, clean);
             return;
           }
           const players = against === "computer" ? [{ name: "You" }, { name: "Zainab", bot: level }] : [{ name: "Player 1" }, { name: "Player 2" }];
-          begin(newGame(players, length, secure));
+          begin(newGame(players, length, secure, 0, target));
         }}
       >
         <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", "Friend online"], ["friend", "Friend, one screen"]]} value={against} change={setAgainst} />
@@ -132,11 +136,13 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
         {against === "online" && <NameField name={name} change={setName} />}
         {against === "computer" && <Choice name="level" label="Computer's skill" options={[["easy", "Easy"], ["normal", "Normal"], ["sharp", "Sharp"]]} value={level} change={setLevel} />}
         <Choice name="length" label="Digits" options={[[3, "3, quick"], [4, "4, classic"]]} value={length} change={setLength} />
+        <Choice name="target" label="First to" options={[[3, "3 wins"], [5, "5 wins"], [noLimit, "No limit"]]} value={target} change={setTarget} />
         <details open={helpOpen} onToggle={(event) => openHelp(event.currentTarget.open)}>
           <summary>How to play</summary>
           <div className="help">
             <p>Each player hides a number with no digit repeated, then you take turns to guess.</p>
             <p><b className="dead">Dead</b> is a right digit in the right place. <b className="wounded">Wounded</b> is a right digit in the wrong place.</p>
+            <p>Crack the number to win the round. The score keeps counting until someone wins the match.</p>
             <p>If the number is 4072 and you guess 4720, you get 1 dead (the 4) and 3 wounded.</p>
           </div>
         </details>
@@ -144,7 +150,7 @@ function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; b
           {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
         </button>
         {online.problem && <p role="alert">{online.problem}</p>}
-        {saved && <button type="button" onClick={() => begin(saved)}>Continue last game</button>}
+        {saved && <button type="button" onClick={() => begin(saved)}>Continue last game{Math.max(...saved.wins) > 0 && ` (${saved.wins.join("–")})`}</button>}
         <button type="button" onClick={looks}>Change cloth and wheels</button>
       </form>
       <CodeForm />
@@ -157,14 +163,14 @@ type Controls = { press(digit: number): void; rub(): void; fill(): void; submit(
 function Playing({ view: { state, entry, busy, said }, game }: { view: View; game?: Controls }) {
   const [crossing, setCrossing] = useState(false);
   const [crossed, setCrossed] = useState<number[]>([]);
-  const { players, turn, phase, length } = state;
+  const { players, turn, phase, length, wins, target } = state;
   const [player, other] = [players[turn], players[1 - turn]];
   const solo = players.some(({ bot }) => bot);
   const secret = phase === "secret";
   const over = phase === "over";
   const full = !entry.includes(undefined);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) return;
     const type = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -191,10 +197,10 @@ function Playing({ view: { state, entry, busy, said }, game }: { view: View; gam
     <>
       <People
         turn={over || secret ? undefined : turn}
-        seats={players.map(({ name, guesses }) => ({
+        seats={players.map(({ name, guesses }, i) => ({
           name,
-          score: String(guesses.length),
-          about: guesses.length === 1 ? "guess" : "guesses",
+          score: target === noLimit ? String(wins[i]) : `${wins[i]}/${target}`,
+          about: target === noLimit ? `${wins[i]} rounds won` : `${wins[i]} of ${target} rounds won`,
           done: Math.max(0, ...guesses.map(({ dead }) => dead)) / length,
         }))}
       />
@@ -232,14 +238,23 @@ function Playing({ view: { state, entry, busy, said }, game }: { view: View; gam
 }
 
 function Finished({ view: { state, reward }, begin, leave, online }: { view: View; online: Online; begin: (match: State) => void; leave: () => void }) {
-  const { players, turn, length, starter } = state;
+  const { players, turn, wins, target } = state;
+  const done = matchOver(state);
   const [winner, loser] = [players[turn], players[1 - turn]];
   const tries = `${winner.guesses.length} ${winner.guesses.length === 1 ? "guess" : "guesses"}`;
   const note = winner.bot ? `${winner.name}'s number was ${winner.secret.join("")}.` : `${loser.name}'s number was ${loser.secret.join("")}. ${winner.name} got it in ${tries}.`;
+  const score = (
+    <>
+      <p className="tally" aria-label={`Score: ${players.map(({ name }, i) => `${name} ${wins[i]}`).join(", ")}`}>
+        <span>{players[0].name}</span> <b>{wins[0]} – {wins[1]}</b> <span>{players[1].name}</span>
+      </p>
+      {!done && target !== noLimit && <p className="aim">First to {target} wins the match</p>}
+    </>
+  );
   return (
-    <Over title={winner.name === "You" ? "You cracked it!" : `${winner.name} cracked it`} note={note} reward={reward}>
-      {online.room ? <Rematch online={online} leave={leave} /> : (<>
-        <button className="main" type="button" onClick={() => begin(newGame(players, length, secure, 1 - starter))}>Play again</button>
+    <Over title={done ? `${winner.name} won the match!` : winner.name === "You" ? "You cracked it!" : `${winner.name} cracked it`} note={note} score={score} reward={reward}>
+      {online.room ? <Rematch online={online} leave={leave}>{done ? "Play a new match" : "Next round"}</Rematch> : (<>
+        <button className="main" type="button" onClick={() => begin(nextRound(state, secure))}>{done ? "Play a new match" : "Next round"}</button>
         <button type="button" onClick={leave}>Change the game</button>
       </>)}
     </Over>

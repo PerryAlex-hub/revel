@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chooseGuess, possible } from "../src/dead-and-wounded/bot.ts";
-import { answer, guess, isCode, keepSecret, type Level, newGame, randomCode } from "../src/dead-and-wounded/rules.ts";
+import { answer, guess, isCode, keepSecret, type Level, matchOver, newGame, nextRound, noLimit, randomCode } from "../src/dead-and-wounded/rules.ts";
 import { random } from "../src/stage/random.ts";
 
 test("dead means the right place, wounded means the wrong place", () => {
@@ -32,6 +32,22 @@ test("two friends hide their numbers, then take turns until one is cracked", () 
   state = guess(state, [5, 6, 7, 8]);
   assert.deepEqual([state.phase, state.turn], ["over", 0]);
   assert.throws(() => guess(state, [1, 2, 3, 4]));
+});
+
+test("rounds add up until someone wins the match, then the score starts again", () => {
+  const win = (state: ReturnType<typeof newGame>, who: number) => {
+    let playing = keepSecret(keepSecret(state, [1, 2, 3]), [4, 5, 6]);
+    if (playing.turn !== who) playing = guess(playing, [7, 8, 9]);
+    return guess(playing, who === 0 ? [4, 5, 6] : [1, 2, 3]);
+  };
+  const two = [{ name: "A" }, { name: "B" }];
+  const play = (target: number) => [0, 1, 0].reduce((state, who, i) => win(i ? nextRound(state, random(i)) : state, who), newGame(two, 3, random(1), 0, target));
+  const near = play(3);
+  assert.deepEqual([near.wins, matchOver(near), near.starter], [[2, 1], false, 0]);
+  const end = win(nextRound(near, random(4)), 0);
+  assert.deepEqual([end.wins, matchOver(end), nextRound(end, random(5)).wins], [[3, 1], true, [0, 0]]);
+  const long = win(nextRound(play(noLimit), random(4)), 0);
+  assert.deepEqual([long.wins, matchOver(long), nextRound(long, random(5)).wins], [[3, 1], false, [3, 1]]);
 });
 
 test("the computer hides its own number and only you are asked for one", () => {

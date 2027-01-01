@@ -167,6 +167,8 @@ test("two people play Dead and Wounded, and secrets stay on the server", async (
   await b.until(() => b.room!.again.length === 1);
   b.send({ kind: "again" });
   await a.until(() => a.room!.match === 2);
+  const { wins, target } = a.now.state as Codes;
+  assert.deepEqual([wins[0] + wins[1], target], [1, 3]);
 });
 
 const moves = {
@@ -203,6 +205,14 @@ for (const [game, choose] of Object.entries(moves)) {
     assert.deepEqual(players[0].now.state, players[1].now.state);
   });
 }
+
+test("both players can hide a number at the same moment", async () => {
+  const { a, b } = await started("dead-and-wounded");
+  a.send({ kind: "act", count: 0, action: { kind: "secret", code: [1, 2, 3, 4] } });
+  b.send({ kind: "act", count: 0, action: { kind: "secret", code: [5, 6, 7, 8] } });
+  await Promise.all([a, b].map((player) => player.until(() => player.now.state.phase === "guess")));
+  assert.ok(![...a.heard, ...b.heard].some(({ kind }) => kind === "refused"));
+});
 
 test("someone who drops out can come back to the same seat and game", async () => {
   const { code, a, b, yours } = await started("dead-and-wounded");

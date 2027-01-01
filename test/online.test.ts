@@ -17,7 +17,7 @@ test("room codes and names are cleaned", () => {
 
 test("people keep their seat, and a full or started room turns others away", () => {
   const room = newRoom("ABCDE", "dead-and-wounded", { length: 99 });
-  assert.deepEqual(room.options, { length: 4 });
+  assert.deepEqual(room.options, { length: 4, target: 3 });
   assert.equal(sit(room, "a", "Ada"), 0);
   assert.throws(() => begin(room, random(1), 0), /Wait/);
   assert.equal(sit(room, "b", "Ada"), 1);

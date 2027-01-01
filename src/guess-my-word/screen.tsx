@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { secure } from "../play/loop.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
 import { Choice, People } from "../ui/parts.tsx";
@@ -47,7 +47,7 @@ function Playing({ view: { state, busy, said }, game }: PlayingProps<State, Game
     game?.act({ kind: "hide", word: typed });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) return;
     const type = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
