@@ -1,7 +1,8 @@
 "use client";
 
+import { winsOf } from "../play/match.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
-import { Choice, People } from "../ui/parts.tsx";
+import { Choice, outOf, People } from "../ui/parts.tsx";
 import type { Game } from "./game.ts";
 import type { Action, Event } from "./online.ts";
 import { columns, landing, type Level, newGame, type State, winner } from "./rules.ts";
@@ -14,10 +15,9 @@ function Playing({ view: { state, busy }, game }: PlayingProps<State, Game>) {
   const { players, turn, phase, cells } = state;
   const over = phase === "over";
   const player = players[turn];
-  const count = (owner: number) => cells.filter((other) => other === owner).length;
   return (
     <>
-      <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => ({ name, score: String(count(i)), about: "discs", done: 0, dots: [paints[i]] }))} />
+      <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => ({ name, score: outOf(winsOf(state)[i], state.target), about: `${winsOf(state)[i]} rounds won`, done: 0, dots: [paints[i]] }))} />
       <div className="actions">
         <p className="said" role="status">
           {over ? "" : player.bot ? `${player.name} is thinking` : busy ? "" : `${player.name === "You" ? "Your turn" : `${player.name}'s turn`}. Tap a column`}
@@ -40,6 +40,7 @@ export const FourInARow = createScreen<State, Action, Event, { level: Level }, G
   pieces: "Discs",
   layout: "low",
   seats: [2],
+  rounds: true,
   options: { level: "normal" },
   demo,
   help: (

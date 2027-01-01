@@ -38,6 +38,8 @@ export class Stage {
   rests: [portrait: number, landscape: number] = [1.16, 0.95];
   readonly lamp = new DirectionalLight("#ffd39a", 3.3);
   points: Vector3[] = [];
+  eye?: { at: Vector3; to: Vector3; fov: number };
+  grab?: (kind: "down" | "move" | "up", event: PointerEvent, ray: Raycaster) => void;
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   onPoint: (hits?: Raycaster) => void = () => {};
   onTap: (hits: Raycaster) => void = () => {};
@@ -148,6 +150,7 @@ export class Stage {
     canvas.addEventListener("pointerdown", (event) => {
       this.onPoint(fingers.size === 0 ? aim(event) : undefined);
       canvas.setPointerCapture(event.pointerId);
+      if (this.grab && fingers.size === 0) this.grab("down", event, aim(event));
       if (fingers.size === 0) travelled = 0;
       this.glide = 0;
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -157,6 +160,10 @@ export class Stage {
       const finger = fingers.get(event.pointerId);
       if (!finger) {
         this.onPoint(aim(event));
+        return;
+      }
+      if (this.grab) {
+        if (fingers.size === 1) this.grab("move", event, aim(event));
         return;
       }
       const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
@@ -184,6 +191,10 @@ export class Stage {
     });
     const lift = (event: PointerEvent) => {
       if (!fingers.delete(event.pointerId)) return;
+      if (this.grab) {
+        if (fingers.size === 0) this.grab("up", event, aim(event));
+        return;
+      }
       if (event.pointerType !== "mouse") this.onPoint();
       if (event.type === "pointerup" && travelled < 9) {
         this.onTap(aim(event));
@@ -308,7 +319,16 @@ export class Stage {
 
   frame() {
     const { clientWidth: width, clientHeight: height } = this.canvas.parentElement!;
-    const { camera, insets, points } = this;
+    const { camera, insets, points, eye } = this;
+    if (eye && width > 0) {
+      camera.fov = eye.fov;
+      camera.position.copy(eye.at);
+      camera.lookAt(eye.to);
+      camera.setViewOffset(width, height, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height);
+      camera.updateMatrixWorld();
+      this.redraw();
+      return;
+    }
     if (points.length === 0 || width === 0) return;
     const away = new Vector3(Math.sin(this.yaw) * Math.cos(this.tilt), Math.sin(this.tilt), Math.cos(this.yaw) * Math.cos(this.tilt));
     const target = points.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(points.length);

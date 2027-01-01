@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chooseGuess, possible } from "../src/dead-and-wounded/bot.ts";
-import { answer, guess, isCode, keepSecret, type Level, matchOver, newGame, nextRound, noLimit, randomCode } from "../src/dead-and-wounded/rules.ts";
+import { answer, guess, isCode, keepSecret, type Level, newGame, nextRound, randomCode } from "../src/dead-and-wounded/rules.ts";
+import { matchOver, noLimit } from "../src/play/match.ts";
 import { random } from "../src/stage/random.ts";
 
 test("dead means the right place, wounded means the wrong place", () => {

@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useState } from "react";
 import { secure } from "../play/loop.ts";
+import { winsOf } from "../play/match.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
-import { Choice, People } from "../ui/parts.tsx";
+import { Choice, outOf, People } from "../ui/parts.tsx";
 import type { Game } from "./game.ts";
 import type { Action, Event } from "./online.ts";
 import { alphabet, gap, isWord, type Level, newGame, randomWord, type State } from "./rules.ts";
@@ -72,7 +73,7 @@ function Playing({ view: { state, busy, said }, game }: PlayingProps<State, Game
     <>
       <People turn={over ? undefined : turn} seats={players.map(({ name }, i) => {
         const found = [...seen[1 - i]].filter((letter) => letter !== gap).length;
-        return { name, score: `${found}/${length}`, about: "letters found", done: found / length };
+        return { name, score: `${found}/${length}`, about: "letters found", done: found / length, won: outOf(winsOf(state)[i], state.target) };
       })} />
       {!over && (
         <div className="actions letters">
@@ -109,6 +110,7 @@ export const GuessMyWord = createScreen<State, Action, Event, { length: number; 
   pieces: "Tiles",
   layout: "letters",
   seats: [2],
+  rounds: true,
   options: { length: 5, level: "normal" },
   demo,
   help: (
