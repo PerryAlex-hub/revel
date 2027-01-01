@@ -9,6 +9,9 @@ This project follows [Semantic Versioning](https://semver.org).
 - Penalty shootout has real-looking players made in Blender, a run-up and kick taken from a real person's recorded movement, a full crowd, and recorded sounds for the kick, the save, the post, the net and the crowd.
 - Shooting shows the path of the ball, a power meter and how far off the shot could land. The ball bends the way you draw it.
 - Keeping goal is now seen from behind, with the whole goal in view. You move the keeper along the line, see the shot coming and dive, instead of guessing before the kick.
+- Penalty shootout has a new song, played on recorded instruments: saxophones, electric piano, plucked strings, congas, shakers and claps.
+- The kicker's footsteps are soft thuds on grass, heard only when a foot lands.
+- The goal net is easy to see and moves when the ball hits it, and the crowd is closer when you keep goal.
 
 ### Added
 

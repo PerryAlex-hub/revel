@@ -1,4 +1,5 @@
 import type { GameName } from "../games.ts";
+import type { Recorded } from "./recorded.ts";
 
 type Note = [when: number, note: number];
 type Tone = [when: number, tone: number];
@@ -18,7 +19,7 @@ export type Score = {
   lively: Partial<Record<Drum, string>>;
 };
 
-export const songs: Record<GameName, Score> = {
+export const songs: Record<Exclude<GameName, Recorded>, Score> = {
   ludo: {
     tempo: 104, swing: 0,
     chords: [[55, 59, 62, 67], [52, 55, 59, 64], [48, 52, 55, 60], [50, 54, 57, 62]],
@@ -130,20 +131,6 @@ export const songs: Record<GameName, Score> = {
     ],
     drums: { kick: "X...X...X...X.x.", clap: "....X.......X...", shaker: "..X...X...X...Xx" },
     lively: { bell: "X..X..X.X..X..X.", high: "x.xx..x.x.xx..x.", low: "X.....X...X..X.." },
-  },
-  "penalty-shootout": {
-    tempo: 128, swing: 0,
-    chords: [[57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71]],
-    picking: [[0, 1], [3, 2], [4, 3], [6, 2], [8, 1], [11, 3], [12, 2], [14, 1]],
-    pick: { lift: 12, long: 0.11, dull: 0.22, loud: 0.17 },
-    bass: [[0, 0, -12], [3, 0, -12], [6, 2, -12], [8, 0, 0], [11, 0, -12], [14, 1, -12]],
-    lead: "marimba", loud: 0.21,
-    tune: [
-      [0, 76], [2, 76], [4, 79], [6, 81], [10, 79], [12, 76], [16, 74], [18, 77], [20, 81], [22, 77], [26, 74], [32, 74], [34, 74], [36, 79], [38, 83], [42, 79], [44, 74], [48, 76], [50, 79], [54, 84], [58, 83], [60, 79],
-      [64, 84], [66, 84], [68, 81], [70, 79], [74, 76], [76, 79], [80, 81], [82, 86], [86, 81], [90, 77], [96, 83], [98, 83], [100, 79], [102, 74], [106, 79], [108, 83], [112, 84], [115, 83], [118, 79], [122, 76], [124, 74],
-    ],
-    drums: { kick: "X..xX..xX..xX..x", clap: "....X.......X..x", shaker: "x.xXx.xXx.xXx.xX" },
-    lively: { low: "X..X..X...X.X...", high: "..x..x..xx.x..xx", bell: "X.X..X.X.X..X.X." },
   },
   "liars-dice": {
     tempo: 84, swing: 0.24,

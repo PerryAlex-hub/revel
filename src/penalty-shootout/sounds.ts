@@ -46,7 +46,7 @@ export class Crowd {
 
   hear(sound: Sound, strength: number) {
     const { clips, hum } = this;
-    if (sound === "step") play(clips.step, { loud: strength * 0.6, pitch: 0.95 });
+    if (sound === "step") play(clips.step, { loud: strength });
     else if (sound === "kick") {
       play(clips.kick, { loud: 0.55 + strength * 0.6, pitch: 0.9 + strength * 0.14 });
       hum?.swell(quietly * 0.7, 0.1);

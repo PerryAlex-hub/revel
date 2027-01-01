@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { test } from "node:test";
 import { compose } from "../src/audio/composer.ts";
+import { isRecorded, recordingOf } from "../src/audio/recorded.ts";
 import { songs } from "../src/audio/songs.ts";
 import { games } from "../src/games.ts";
 
 test("every game has its own song, which loops cleanly and never clips", () => {
   const seen = new Set<string>();
   for (const { id } of games) {
+    if (isRecorded(id)) {
+      const { base, lively, bars, livelyBars, tempo } = recordingOf(id);
+      assert.equal(bars % livelyBars, 0);
+      for (const [file, long, kbps] of [[base, bars, 96], [lively, livelyBars, 64]] as const) {
+        const seconds = (statSync(file).size * 8) / (kbps * 1000);
+        assert.ok(seconds > (long * 240) / tempo + 0.3, `${id} is ${seconds} seconds long`);
+      }
+      seen.add(id);
+      continue;
+    }
     const { base, lively, rate } = compose(id, 8000);
     for (const track of [base, lively]) {
       for (const side of track) {

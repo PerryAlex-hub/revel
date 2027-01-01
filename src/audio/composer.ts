@@ -1,5 +1,6 @@
 import { type Drum, type Lead, songs } from "./songs.ts";
 import type { GameName } from "../games.ts";
+import type { Recorded } from "./recorded.ts";
 
 type Track = [left: Float32Array, right: Float32Array];
 export type Song = { rate: number; base: Track; lively: Track };
@@ -9,7 +10,7 @@ const tail = 2;
 
 const pitch = (note: number) => 440 * 2 ** ((note - 69) / 12);
 
-export function compose(name: GameName, rate = 32000): Song {
+export function compose(name: Exclude<GameName, Recorded>, rate = 32000): Song {
   const score = songs[name];
   const step = 15 / score.tempo;
   const length = Math.round(steps * step * rate);

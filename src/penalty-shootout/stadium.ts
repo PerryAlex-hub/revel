@@ -35,6 +35,8 @@ import { canvas, glowTexture, normals, texture } from "../stage/textures.ts";
 import { bar, depth, far, half, type Spot } from "./flight.ts";
 
 const fansAcross = 8;
+const lit = new Color(0.84, 1.1, 0.78);
+const facing = new Color(0.56, 0.84, 0.5);
 
 export type Ground = { grass: Texture; fans: Texture };
 
@@ -66,7 +68,7 @@ const patches = () =>
 const netting = () =>
   texture(canvas(128, (context, n) => {
     context.strokeStyle = "#fff";
-    context.lineWidth = 7;
+    context.lineWidth = 20;
     context.strokeRect(0, 0, n, n);
   }));
 
@@ -75,6 +77,7 @@ export class Stadium {
   readonly opposite = new Group();
   private readonly stage: Stage;
   private readonly boards = new MeshStandardMaterial({ roughness: 0.5, emissive: "#ffffff", emissiveIntensity: 0.6 });
+  private readonly turf = new MeshStandardMaterial();
   private readonly net: Mesh;
   private readonly rest: Float32Array;
   private readonly strings: MeshBasicMaterial[] = [];
@@ -91,14 +94,14 @@ export class Stadium {
     shape.setUsage(DynamicDrawUsage);
     this.rest = shape.array.slice() as Float32Array;
     scene.add(this.behind, this.opposite);
-    this.stand(this.behind, fans, 11);
-    this.stand(this.opposite, fans, 12);
+    this.stand(this.behind, fans, 11, 104);
+    this.stand(this.opposite, fans, 12, 156);
     this.behind.position.z = -22.5;
-    this.opposite.position.z = 30;
+    this.opposite.position.z = 19;
     this.opposite.rotation.y = Math.PI;
     const next = random(3);
     const places = new Float32Array(180 * 3);
-    for (let i = 0; i < 180; i++) places.set([(next() - 0.5) * 50, 2.5 + next() * 8, i < 90 ? -24.5 - next() * 7 : 32 + next() * 7], i * 3);
+    for (let i = 0; i < 180; i++) places.set([(next() - 0.5) * 50, 2.5 + next() * 8, i < 90 ? -24.5 - next() * 7 : 21 + next() * 7], i * 3);
     const shine = new BufferGeometry();
     shine.setAttribute("position", new BufferAttribute(places, 3));
     this.flashes = new Points(shine, new PointsMaterial({ map: glowTexture(), color: "#ffffff", size: 1.5, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -114,7 +117,7 @@ export class Stadium {
     const bumps = new CanvasTexture(normals(canvas(512, (context, n) => context.drawImage(image, 0, 0, n, n)), 2.4));
     bumps.wrapS = bumps.wrapT = RepeatWrapping;
     bumps.repeat.copy(grass.repeat);
-    const turf = new MeshStandardMaterial({ color: new Color(0.84, 1.1, 0.78), map: grass, normalMap: bumps, roughness: 0.9, envMapIntensity: 0.4 });
+    const turf = Object.assign(this.turf, { map: grass, normalMap: bumps, roughness: 0.9, envMapIntensity: 0.4 });
     const broad = patches();
     turf.onBeforeCompile = (shader) => {
       shader.uniforms.broad = { value: broad };
@@ -177,7 +180,7 @@ export class Stadium {
     const string = (across: number, up: number) => {
       const map = weave.clone();
       map.repeat.set(across / 0.12, up / 0.12);
-      const made = new MeshBasicMaterial({ map, alphaMap: map, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false, color: "#e4eaf6" });
+      const made = new MeshBasicMaterial({ map, alphaMap: map, transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false, color: "#e4eaf6" });
       this.strings.push(made);
       return made;
     };
@@ -197,24 +200,28 @@ export class Stadium {
     return net;
   }
 
-  private stand(group: Group, faces: Texture, seed: number) {
+  private stand(group: Group, faces: Texture, seed: number, seats: number) {
     const next = random(seed);
-    const [rows, seats, apart] = [13, 104, 0.58];
+    const [rows, apart] = [13, 0.58];
+    const wide = seats * 0.6;
     const concrete = new MeshStandardMaterial({ color: "#131a36", roughness: 0.95 });
     for (let row = 0; row < rows; row++) {
-      const step = new Mesh(new BoxGeometry(62, 0.5, 0.95), concrete);
+      const step = new Mesh(new BoxGeometry(wide, 0.5, 0.95), concrete);
       step.position.set(0, 0.9 + row * 0.5, -1.4 - row * 0.9);
       group.add(step);
     }
-    const front = new Mesh(new PlaneGeometry(62, 1), this.boards);
+    const front = new Mesh(new PlaneGeometry(wide, 1), this.boards);
+    const edge = front.geometry.attributes.uv as BufferAttribute;
+    for (let i = 0; i < edge.count; i++) edge.setX(i, (edge.getX(i) * seats) / 104);
     front.position.set(0, 0.5, 0.05);
     group.add(front);
-    const roof = new Mesh(new BoxGeometry(64, 0.4, 11), new MeshBasicMaterial({ color: "#0c1230" }));
+    const roof = new Mesh(new BoxGeometry(wide + 2, 0.4, 11), new MeshBasicMaterial({ color: "#0c1230" }));
     roof.position.set(0, 12.6, -8);
     group.add(roof);
     const bright = new MeshBasicMaterial({ color: new Color("#eef4ff").multiplyScalar(2.2), toneMapped: false });
     const glare = new SpriteMaterial({ map: glowTexture(), color: "#cfe0ff", blending: AdditiveBlending, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let i = -3; i <= 3; i++) {
+    const lamps = Math.floor(wide / 18);
+    for (let i = -lamps; i <= lamps; i++) {
       const bank = new Mesh(new BoxGeometry(3.4, 0.42, 0.2), bright);
       bank.position.set(i * 8, 12.2, -2.3);
       const glow = new Sprite(glare);
@@ -283,7 +290,8 @@ export class Stadium {
   look(kicking: boolean) {
     this.behind.visible = kicking;
     this.opposite.visible = !kicking;
-    for (const string of this.strings) string.opacity = kicking ? 0.55 : 0.14;
+    for (const string of this.strings) string.opacity = kicking ? 0.8 : 0.5;
+    this.turf.color.copy(kicking ? lit : facing);
   }
 
   ripple({ x, y }: Spot) {
