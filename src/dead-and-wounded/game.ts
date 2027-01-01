@@ -4,7 +4,7 @@ import type { Stage } from "../stage/stage.ts";
 import { chooseGuess } from "./bot.ts";
 import type { Link } from "../online/link.ts";
 import type { Action, Event } from "./online.ts";
-import { type Guess, guess, isCode, keepSecret, randomCode, type State } from "./rules.ts";
+import { type Guess, guess, isCode, keepSecret, matchOver, nextRound, randomCode, type State } from "./rules.ts";
 import { type Dial, Safe } from "./safe.ts";
 import { save } from "./save.ts";
 
@@ -280,19 +280,19 @@ export class Game {
         await wait(next.phase === "over" ? 500 : 2000);
       }
       if (!live()) return;
-      if (!this.link) save(this.state!);
+      if (!this.link) save(next.phase === "over" && !matchOver(next) ? nextRound(next, secure) : next);
     }
     if (live()) this.finish();
   }
 
   private finish() {
-    const { players, turn, length } = this.state!;
+    const { players, turn, length, target } = this.state!;
     const winner = players[turn];
     const rival = players.find(({ bot }) => bot);
     if (rival) {
       const [won, tries] = [!winner.bot, winner.guesses.length];
       const badges = won && length === 4 ? [...(tries <= 5 ? ["breaker"] : []), ...(rival.bot === "sharp" ? ["mind"] : [])] : [];
-      const extra = won ? Math.max(0, 9 - tries) * 3 + { easy: 0, normal: 8, sharp: 16 }[rival.bot!] : 0;
+      const extra = won ? Math.max(0, 9 - tries) * 3 + { easy: 0, normal: 8, sharp: 16 }[rival.bot!] + (matchOver(this.state!) ? target * 5 : 0) : 0;
       const earned = reward(loadProfile(), { won, rivals: 1, extra, badges });
       saveProfile(earned.profile);
       this.reward = earned.reward;

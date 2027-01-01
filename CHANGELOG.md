@@ -6,6 +6,7 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- A running score in Dead and Wounded, with matches to 3 or 5 wins, or with no limit.
 - Six new games: Four in a row, Snakes and ladders, Liar's dice, Last Card, Guess My Word, and Police and Thief.
 - A clear way back to all games from every start screen.
 - A different song for each game.

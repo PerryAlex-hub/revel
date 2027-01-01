@@ -113,6 +113,11 @@ details[open] summary::after { content: "Hide"; }
 .over { position: absolute; inset: auto 0 0; z-index: 1; max-height: 80%; overflow-y: auto; display: grid; gap: 10px; padding: 24px 20px calc(22px + var(--safe-b)); background: #101841; border-radius: 24px 24px 0 0; text-align: center; }
 .ui[data-over] .camera, .ui[data-over] .actions { display: none; }
 .over .points { margin: 0; }
+.over .tally { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; margin: 0; color: var(--ivory); font-weight: 700; }
+.over .tally span:first-child { text-align: right; }
+.over .tally span:last-child { text-align: left; }
+.over .tally b { font-size: 40px; line-height: 1; font-weight: 800; color: var(--maize); }
+.over .aim { margin: 0; font-size: 15px; }
 .over .badge, .over .news { margin: 0; font-size: 15px; }
 .over h2 { font-size: 34px; line-height: 1.05; font-weight: 800; }
 .over p { color: var(--quiet); margin-bottom: 6px; }
