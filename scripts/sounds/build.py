@@ -64,7 +64,8 @@ def main(raw, out):
     save("net", mix((0, flap), (0.005, shake(2.48, 0.5)), (0.06, shake(8.2, 0.75) * 0.7), (0, thump(0.25, 1.6))), 0.8, quality=96)
     save("bounce", mix((0, hit(11.927, 0.2, 0.8, 0.95)), (0, thump(0.25, 1.5))), 0.7, quality=64)
     save("land", mix((0, level(fade(band(clip("133282", 0.235, 0.45), 45, 3500), 0.002, 0.3), 0.8)), (0.01, level(fade(band(clip("422751", 0.05, 0.3), 200, 7000), 0.004, 0.2), 0.3))), 0.8, quality=64)
-    save("step", mix((0, level(fade(band(clip("319224", 9.085, 0.2), 60, 5000), 0.002, 0.14), 0.6)), (0, thump(0.2, 2))), 0.6, quality=64)
+    brush = lambda at: level(fade(band(clip("422751", at, 0.16), 250, 2600), 0.018, 0.13), 0.16)
+    save("step", mix((0.004, level(fade(band(clip("405705", 0.02, 0.16, 0.9), 45, 420), 0.004, 0.13), 0.5)), (0, brush(0.06))), 0.5, quality=64)
 
     crowd = level(clip("369419", 15.0, 11.0), 0.7)
     murmur = level(np.tile(clip("274516", 3.9, 4.2), (3, 1))[: len(crowd)], 0.12)
