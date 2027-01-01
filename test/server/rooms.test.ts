@@ -15,6 +15,8 @@ import { chooseLetter } from "../../src/guess-my-word/bot.ts";
 import type { State as Words } from "../../src/guess-my-word/rules.ts";
 import { decide as chooseCard } from "../../src/last-card/bot.ts";
 import type { State as Cards } from "../../src/last-card/rules.ts";
+import { table as penalties } from "../../src/penalty-shootout/online.ts";
+import type { State as Kicks } from "../../src/penalty-shootout/rules.ts";
 import { chooseMove as sneak, chooseSearch } from "../../src/police-and-thief/bot.ts";
 import type { State as Town } from "../../src/police-and-thief/rules.ts";
 import type { FromClient, FromServer, RoomView } from "../../src/online/messages.ts";
@@ -78,7 +80,7 @@ class Visitor {
 
   get now() {
     const last = this.heard.findLast((message) => message.kind === "event" || message.kind === "room")!;
-    return last as { count: number; state: Board | Codes | Grid | Cups | Cards | Words | Town | Frames; waiting: number[] };
+    return last as { count: number; state: Board | Codes | Grid | Cups | Cards | Words | Town | Frames | Kicks; waiting: number[] };
   }
 
   refused() {
@@ -174,6 +176,7 @@ test("two people play Dead and Wounded, and secrets stay on the server", async (
 });
 
 const moves = {
+  "penalty-shootout": (state: Kicks) => penalties.auto({ ...state, level: "normal" }, state.turn, Math.random),
   bowling: (state: Frames) => ({ kind: "bowl", thrown: chooseThrow(state, Math.random) }),
   "four-in-a-row": (state: Grid) => ({ kind: "drop", column: chooseColumn(state, "easy", Math.random) }),
   "snakes-and-ladders": () => ({ kind: "roll" }),
@@ -200,6 +203,7 @@ for (const [game, choose] of Object.entries(moves)) {
       if (game === "last-card") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cards).hands[1 - i].every((card) => card === -1)));
       if (game === "guess-my-word") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Words).words[1 - i] === ""));
       if (game === "police-and-thief") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Town).thief === i || (now.state as Town).path.every((house) => house === -1)));
+      if (game === "penalty-shootout") assert.ok(players.every(({ now }, i) => now.count !== count || i !== (now.state as Kicks).kicker || !(now.state as Kicks).dive));
       if (game === "liars-dice") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cups).dice[1 - i].every((value) => value === 0)));
       player.send({ kind: "act", count, action: choose(player.now.state as never) as never });
       await Promise.all(players.map((each) => each.until(() => each.now.count === count + 1)));

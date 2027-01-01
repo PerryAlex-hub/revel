@@ -171,6 +171,12 @@ details[open] summary::after { content: "Hide"; }
 .ui[data-screen="lane"] { --top: 40px; --bottom: 70px; }
 .ui[data-screen="lane"] .camera, .ui[data-screen="lane"] [aria-label="See from above"], .ui[data-screen="lane"] [aria-label="Centre the board"] { display: none; }
 .ui[data-screen="lane"] .said:not(:empty) { width: fit-content; margin-inline: auto; padding: 6px 14px; border-radius: 12px; background: rgb(16 24 62 / 0.86); }
+.ui:has(.kicks) .bubble { margin-top: 32px; }
+.kicks { position: absolute; top: calc(106px + var(--safe-t)); left: 12px; right: 12px; display: flex; gap: 8px; pointer-events: none; }
+.kicks ol { flex: 1; display: flex; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.kicks li { display: grid; place-content: center; width: 24px; height: 24px; border: 2px solid var(--quiet); border-radius: 50%; background: rgb(16 24 62 / 0.78); color: #fff; font-size: 14px; font-weight: 800; line-height: 1; }
+.kicks li[data-ending="in"] { border-color: #2a9a68; background: #1f7f55; }
+.kicks li[data-ending="out"] { border-color: #d8503c; background: #a8301e; }
 .sheet { position: absolute; top: calc(108px + var(--safe-t)); left: 12px; right: 12px; display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: center; pointer-events: none; }
 .sheet li { flex: 1; display: grid; padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: rgb(16 24 62 / 0.78); font-size: 13px; line-height: 1.35; white-space: pre; }
 .sheet li:last-child { flex: 1.35; }
@@ -238,6 +244,7 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .actions.letters { width: 560px; }
   .ui[data-screen="town"] { --bottom: 104px; }
   .ui[data-screen="lane"] { --top: 20px; --bottom: 40px; }
+  .kicks { top: 64px; left: 50%; right: auto; translate: -50%; width: 340px; }
   .sheet { top: 62px; left: 50%; right: auto; translate: -50%; width: 440px; }
   .ui[data-screen="town"] .actions { width: 460px; }
   .ui[data-screen="low"] .camera { bottom: 24px; }
@@ -277,6 +284,7 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .keyboard button { min-height: 40px; font-size: 16px; }
   .ui[data-screen="town"] { --bottom: 12px; }
   .ui[data-screen="lane"] { --top: 12px; --bottom: 12px; }
+  .kicks { top: 12px; left: 138px; right: 180px; translate: none; width: auto; }
   .sheet { top: 10px; left: 138px; right: 180px; translate: none; width: auto; }
   .ui[data-screen="town"] .actions { width: 156px; }
   .row.bidding { flex-wrap: wrap; }

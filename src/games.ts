@@ -10,6 +10,7 @@ export const games = [
   { id: "guess-my-word", name: "Guess My Word", kind: "bluff", about: "Hide a word, then find every letter of your rival's.", seats: [2, 2] },
   { id: "police-and-thief", name: "Police and Thief", kind: "bluff", about: "Sneak from house to house at night, or hunt the one who does.", seats: [2, 2] },
   { id: "bowling", name: "Bowling", kind: "sport", about: "Swipe to roll, bend it into the pocket, and knock them all down.", seats: [2, 4] },
+  { id: "penalty-shootout", name: "Penalty shootout", kind: "sport", about: "Swipe to shoot past the keeper, then dive to save your rival's shots.", seats: [2, 2] },
 ] as const satisfies readonly { id: string; name: string; kind: keyof typeof kinds; about: string; seats: readonly [number, number] }[];
 
 export type GameName = (typeof games)[number]["id"];

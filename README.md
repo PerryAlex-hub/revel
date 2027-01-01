@@ -6,7 +6,7 @@
 
 ![A Ludo board and a wooden box with number wheels, on an indigo adire cloth](docs/table.jpg)
 
-> Status: early development. Nine games work, against the computer, with friends online, or with friends on one screen.
+> Status: early development. Ten games work, against the computer, with friends online, or with friends on one screen.
 
 **Play it at [revel.ifechinwokedi.workers.dev](https://revel.ifechinwokedi.workers.dev/).**
 
@@ -21,6 +21,7 @@
 | Guess My Word | 1 to 2 | Hide a word, and find your rival's letter by letter |
 | Police and Thief | 1 to 2 | Sneak from house to house at night, or hunt the one who does |
 | Bowling | 1 to 4 | Swipe to roll the ball and knock down all ten pins |
+| Penalty shootout | 1 to 2 | Swipe to shoot past the keeper, then dive to save your rival's shots |
 
 ## Play without internet
 
@@ -33,7 +34,7 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 - Every game can be played online.
 - If you lose connection, or close the page by mistake, open the link again to get your seat back.
 - If someone leaves, you choose: let the computer play for them, or end the game.
-- The server rolls the dice and checks every move. It never sends the other players your secret number or word before the game ends, your cards, your dice before somebody calls "Liar!", or the thief's hiding place before the round ends.
+- The server rolls the dice and checks every move. It never sends the other players your secret number or word before the game ends, your cards, your dice before somebody calls "Liar!", the thief's hiding place before the round ends, or the keeper's dive before the kick.
 - There is no free chat, only a few ready-made phrases. A room is deleted about a day after its last move.
 
 ## Ludo
@@ -95,6 +96,13 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 - Bowl 5 frames or the full 10. Strikes and spares are added up for you.
 - On a keyboard, use the left and right arrows, then the space bar.
 
+## Penalty shootout
+
+- Take turns to shoot and to keep goal. The keeper chooses where to dive first, and the kicker never sees it.
+- Swipe to where you want the ball. A faster shot is harder to save, but it lands further from where you aimed.
+- Take 3 or 5 kicks each, then sudden death if it is level. Play to 3 wins, 5 wins, or with no limit.
+- The normal and sharp computers remember where you shoot. On one screen, the keeper chooses while the kicker looks away.
+
 ## Run it
 
 You need [Node 22.18 or newer](https://nodejs.org).
@@ -137,7 +145,7 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/ludo/rules.ts` | The rules, with no graphics, so the browser and the server share them |
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
-| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice`, `src/last-card`, `src/guess-my-word`, `src/police-and-thief`, `src/bowling` | The same parts for each of the other games |
+| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice`, `src/last-card`, `src/guess-my-word`, `src/police-and-thief`, `src/bowling`, `src/penalty-shootout` | The same parts for each of the other games |
 | `src/games.ts` | The list of games, which the homepage and the server both read |
 | `src/play` | The start screen and turn loop that the newer games share |
 | `src/online` | Rooms, messages and the connection for online play |
