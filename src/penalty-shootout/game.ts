@@ -5,15 +5,14 @@ import { ballSize, bar, diveTo, fairDive, fairShot, half, judge, type Shot, type
 import { type Action, type Event, table as rules } from "./online.ts";
 import { goals, kicksOf, type State, sudden, winner } from "./rules.ts";
 import { type Clips, Crowd, loadSounds } from "./sounds.ts";
+import { bendOf, type Point } from "./stroke.ts";
 import { type Cast, gather, Table } from "./table.ts";
 
 const talk = { scored: ["Too easy!", "You went the wrong way!", "Did you see it?"], saved: ["Not today!", "I knew it!", "These hands!"], missed: ["The ball is too light!", "Who moved the goal?"] };
 const swing = 2100;
 const patience = 230;
 const slowly = 1.8;
-type Point = { x: number; y: number; time: number };
-type Bend = -1 | 0 | 1;
-
+const follows = 1.25;
 export class Game extends Loop<State, Action, Event> {
   onPower: (power?: number) => void = () => {};
   protected readonly name = "penalty-shootout";
@@ -23,7 +22,8 @@ export class Game extends Loop<State, Action, Event> {
   private readonly crowd: Crowd;
   private path: Point[] = [];
   private spot: Spot = { x: 0, y: 1 };
-  private bend: Bend = 0;
+  private bend = 0;
+  private foot = 0;
   private charging = 0;
   private holding = false;
 
@@ -34,7 +34,8 @@ export class Game extends Loop<State, Action, Event> {
     this.crowd = new Crowd(clips);
     this.table.onSound = (sound, strength) => this.crowd.hear(sound, strength);
     stage.grab = (kind, event) => {
-      if (!this.mine || this.covered) {
+      const keeping = this.table.guarding;
+      if (this.covered || this.state.phase === "over" || (!keeping && !this.mine)) {
         this.path = [];
         return;
       }
@@ -42,8 +43,8 @@ export class Game extends Loop<State, Action, Event> {
       if (kind !== "down" && this.path.length === 0) return;
       this.path.push({ x: event.clientX, y: event.clientY, time: event.timeStamp });
       const lifted = kind === "up" && event.type === "pointerup";
-      if (this.state.phase === "shoot") this.pull(kind, lifted);
-      else this.keep(lifted);
+      if (keeping) this.keep(kind, lifted);
+      else this.pull(kind, lifted);
       if (kind === "up") this.path = [];
     };
   }
@@ -64,7 +65,7 @@ export class Game extends Loop<State, Action, Event> {
 
   private target(finger: Point, start: Point): Spot {
     const ball = this.table.ballOnScreen();
-    const aimed = this.table.point(this.stage.cast(ball.x + (finger.x - start.x) * 1.55, ball.y + (finger.y - start.y) * 1.55)) ?? this.spot;
+    const aimed = this.table.point(this.stage.cast(ball.x + (finger.x - start.x) * follows, ball.y + (finger.y - start.y) * follows)) ?? this.spot;
     const edge = bar - 0.25;
     return { x: aimed.x, y: Math.max(ballSize, aimed.y > edge ? edge + (aimed.y - edge) * 0.35 : aimed.y) };
   }
@@ -77,23 +78,23 @@ export class Game extends Loop<State, Action, Event> {
     }
     const risen = (start.y - end.y) / this.tall;
     this.holding = risen > 0.045;
-    if (this.holding) this.spot = this.target(end, start);
+    if (this.holding) {
+      this.spot = this.target(end, start);
+      this.bend = bendOf(this.path);
+    }
     if (kind === "move") return;
     const power = this.power;
     this.charging = 0;
     this.onPower();
     this.table.aim();
     if (!this.holding || !lifted) return;
-    if (end.time - start.time > patience) this.shoot({ ...this.spot, curve: this.bend * 0.7, power });
+    if (end.time - start.time > patience) this.shoot({ ...this.spot, curve: this.bend, power });
     else this.flick(start, end);
   }
 
   private flick(start: Point, end: Point) {
     const speed = Math.hypot(end.x - start.x, end.y - start.y) / this.tall / Math.max(30, end.time - start.time);
-    const middle = this.path[Math.floor(this.path.length / 2)];
-    const along = (start.y - middle.y) / Math.max(1, start.y - end.y);
-    const bow = (middle.x - start.x - (end.x - start.x) * along) / this.tall;
-    this.shoot({ ...this.spot, curve: Math.abs(bow) < 0.012 ? this.bend * 0.7 : bow * 16, power: 0.25 + (speed - 0.0006) / 0.0032 });
+    this.shoot({ ...this.spot, curve: this.bend, power: 0.25 + (speed - 0.0006) / 0.0032 });
   }
 
   private get power() {
@@ -108,7 +109,7 @@ export class Game extends Loop<State, Action, Event> {
       if (this.holding && performance.now() - this.charging > patience) {
         const { power } = this;
         this.onPower(power);
-        this.table.aim(fairShot({ ...this.spot, curve: this.bend * 0.7, power }));
+        this.table.aim(fairShot({ ...this.spot, curve: this.bend, power }));
       }
       return true;
     });
@@ -122,40 +123,57 @@ export class Game extends Loop<State, Action, Event> {
     this.act({ kind: "shoot", shot: fairShot(shot) });
   }
 
-  private keep(lifted: boolean) {
+  private keep(kind: "down" | "move" | "up", lifted: boolean) {
     const [start, end] = [this.path[0], this.path.at(-1)!];
-    const [dx, dy] = [end.x - start.x, start.y - end.y];
-    if (Math.hypot(dx, dy) > Math.max(26, this.tall * 0.035)) this.leap(diveTo(Math.atan2(dy, -dx)));
-    else if (lifted) {
-      const spot = this.table.point(this.stage.cast(end.x, end.y));
-      if (spot) this.leap(spot);
+    if (kind === "down") this.foot = this.table.stood;
+    const spotOf = ({ x, y }: Point) => this.table.point(this.stage.cast(x, y)) ?? { x: 0, y: 1 };
+    const recent = this.path.find(({ time }) => end.time - time < 90)!;
+    const [dx, dy] = [end.x - recent.x, recent.y - end.y];
+    const far = Math.hypot(dx, dy);
+    const flicked = far > this.tall * 0.03 && far / Math.max(16, end.time - recent.time) > this.tall * 0.00075;
+    const tapped = lifted && end.time - start.time < 300 && Math.hypot(end.x - start.x, end.y - start.y) < 14;
+    if (this.canDive) {
+      if (flicked) return this.leap(diveTo(Math.atan2(dy, -dx), this.table.stood));
+      if (tapped) return this.leap(spotOf(end));
     }
+    if (tapped) this.table.walk(spotOf(end).x);
+    else if (kind === "move") this.table.walk(this.foot + (spotOf(end).x - spotOf(start).x) * 1.2);
+  }
+
+  private get canDive() {
+    return this.mine && this.state.phase === "dive" && Boolean(this.table.part);
   }
 
   private leap(spot: Spot) {
-    if (!this.mine || this.covered || !this.table.under) return;
-    const dive = fairDive({ ...spot, when: this.table.part ?? 0 });
+    if (!this.canDive) return;
+    const dive = fairDive({ ...spot, when: this.table.part, from: this.table.stood });
     this.path = [];
     this.table.dive(dive);
     this.act({ kind: "dive", dive });
   }
 
-  turnBall(bend: Bend) {
-    this.bend = bend;
+  curl(way: number) {
+    if (!this.mine || this.covered || this.state.phase === "dive") return;
+    this.bend = Math.max(-1, Math.min(1, this.bend + way));
+    this.nudge(0, 0);
+  }
+
+  step(way: number) {
+    if (!this.covered && this.table.guarding) this.table.walk(way === 0 ? this.table.stood : way * 9);
   }
 
   nudge(across: number, up: number) {
     if (!this.mine || this.covered) return;
-    if (this.state.phase === "dive") this.leap(diveTo(Math.atan2(up, -across)));
+    if (this.state.phase === "dive") this.leap(across === 0 && up === 0 ? { x: this.table.stood, y: 1 } : diveTo(Math.atan2(up, -across), this.table.stood));
     else {
       this.spot = fairShot({ x: this.spot.x + across, y: this.spot.y + up, curve: 0, power: 0 });
-      if (!this.charging) this.table.aim(fairShot({ ...this.spot, curve: this.bend * 0.7, power: 0.3 }));
+      if (!this.charging) this.table.aim(fairShot({ ...this.spot, curve: this.bend, power: 0.3 }));
     }
   }
 
   go() {
     if (!this.mine || this.covered || this.state.phase === "dive") return;
-    if (this.charging) this.shoot({ ...this.spot, curve: this.bend * 0.7, power: this.power });
+    if (this.charging) this.shoot({ ...this.spot, curve: this.bend, power: this.power });
     else {
       this.holding = true;
       this.charge(performance.now());
@@ -164,8 +182,9 @@ export class Game extends Loop<State, Action, Event> {
 
   pick({ x, y }: Spot) {
     if (!this.mine || this.covered) return;
-    if (this.state.phase === "dive") this.leap({ x: -x, y });
-    else this.shoot({ x, y, curve: this.bend * 0.7, power: 0.5 });
+    if (this.canDive) this.leap({ x: this.table.stood - x, y });
+    else if (this.state.phase === "dive") this.table.walk(-x);
+    else this.shoot({ x, y, curve: this.bend, power: 0.5 });
   }
 
   dress() {
@@ -189,7 +208,8 @@ export class Game extends Loop<State, Action, Event> {
   }
 
   protected ready(state: State) {
-    [this.path, this.charging, this.holding, this.said] = [[], 0, false, ""];
+    [this.charging, this.holding, this.bend, this.said] = [0, false, 0, ""];
+    if (!this.table.guarding) this.path = [];
     if (state.phase === "shoot") {
       this.spot = { x: 0, y: 1 };
       this.setUp(state);
@@ -212,7 +232,7 @@ export class Game extends Loop<State, Action, Event> {
     this.table.attack(shot!, {
       slow: keeping || this.link ? slowly : 1.25,
       live: () => this.state === round,
-      arrived: () => keeping && this.leap({ x: 0, y: 1 }),
+      arrived: () => keeping && this.leap({ x: this.table.stood, y: 1 }),
     });
   }
 

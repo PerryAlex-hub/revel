@@ -6,9 +6,9 @@ import { calm, easeInOut, easeOut, type Stage } from "../stage/stage.ts";
 import { shadowTexture } from "../stage/textures.ts";
 import kicking from "./assets/kick.json" with { type: "json" };
 import { footballSkin, ringSkin } from "./ball.ts";
-import { ballSize, type Dive, far, fly, type Flight, perSecond, reached, type Shot, type Spot, spreadOf, timeOf } from "./flight.ts";
+import { ballSize, type Dive, far, fly, type Flight, perSecond, reached, type Shot, type Spot, spreadOf, timeOf, walks } from "./flight.ts";
 import { Player, type Strip } from "./player.ts";
-import { beaten, cheer, held, landed, reach, ready, sorry, spring } from "./poses.ts";
+import { beaten, cheer, held, landed, reach, ready, shuffle, sorry, spring } from "./poses.ts";
 import { between, moved, type Pose, readMoves } from "./rig.ts";
 import type { Kick } from "./rules.ts";
 import { type Ground, loadGround, Stadium } from "./stadium.ts";
@@ -21,6 +21,7 @@ type Attack = { shot: Shot; part: number; kick?: Kick; dive?: Dive; over: Promis
 const line = far + 0.2;
 const starts = 16;
 const quicker = 1.12;
+const pace = 3.4;
 const strips: { field: Strip; goal: Strip }[] = [
   { field: { shirt: colours[3].hex, shorts: "#f2f2ee", socks: colours[3].hex, trim: "#fff4dc", boots: "#ff7a1a", number: 9 }, goal: { shirt: "#f0b21f", shorts: "#15181f", socks: "#f0b21f", trim: "#15181f", boots: "#20c5e8", number: 1 } },
   { field: { shirt: colours[0].hex, shorts: colours[0].hex, socks: "#f4f4f0", trim: "#ffffff", boots: "#e8ff3a", number: 10 }, goal: { shirt: "#e85a9b", shorts: "#2a1324", socks: "#e85a9b", trim: "#2a1324", boots: "#f4f4f0", number: 1 } },
@@ -54,8 +55,10 @@ export class Table {
   private turn = 0;
   private party?: ReturnType<typeof setInterval>;
   private zoom = 0;
-  private follow = 0;
   private after = 0;
+  private goTo = 0;
+  private walking = 0;
+  private stride = 0;
 
   constructor(stage: Stage, { players, ground }: Cast) {
     this.stage = stage;
@@ -130,32 +133,63 @@ export class Table {
   }
 
   private view() {
-    const { zoom, follow, after, portrait } = this;
+    const { zoom, after, portrait, stage } = this;
+    const { insets, camera } = stage;
     const kicking = this.side === "kicker";
-    const eye = kicking
-      ? portrait
-        ? { at: [0.75 - zoom * 0.1 - after * 0.95, 1.95, 5.3 - zoom * 1.5 + after * 1.2], to: [0.12 - zoom * 0.12 - after * 0.9, 0.85 + zoom * 0.1, far], fov: 56 - zoom * 9 }
-        : { at: [0.95 - zoom * 0.2 + after * 0.3, 1.95, 6.6 - zoom * 1.8 + after * 1.2], to: [0.15 - zoom * 0.15 - after * 0.2, 0.65 + zoom * 0.1, far], fov: 33 - zoom * 6 }
-      : portrait
-        ? { at: [follow * 0.5 - 0.85, 2.05, far - 4.9], to: [follow * 0.62 - 0.35, 1.75, far + 3], fov: 70 }
-        : { at: [follow * 0.25 - 1, 2, far - 6.4], to: [follow * 0.3 - 0.3, 1.3, far + 3], fov: 46 };
-    this.stage.eye = { at: new Vector3(...eye.at), to: new Vector3(...eye.to), fov: eye.fov };
+    const at = kicking
+      ? new Vector3(0, portrait ? 2.6 : 3, (portrait ? 5.6 : 7) - zoom * 0.8 + after * 0.6)
+      : new Vector3(0, portrait ? 4.7 : 3.7, far - (portrait ? 14 : 10));
+    const away = Math.abs(at.z - far);
+    const open = 1 - (insets.left + insets.right) / Math.max(1, stage.renderer.domElement.clientWidth);
+    const needs = Math.max(4.1 / (away * camera.aspect * open), (kicking ? 4.9 : 3.5) / away);
+    this.stage.eye = { at, to: new Vector3(0, kicking ? 0.9 : portrait ? 2.9 : 1.6, far), fov: (Math.atan(needs) * 360) / Math.PI };
     this.stadium.look(kicking);
-    const fog = this.stage.scene.fog as unknown as { near: number; far: number };
-    [fog.near, fog.far] = [26, 110];
-    this.stage.frame();
+    const fog = stage.scene.fog as unknown as { near: number; far: number };
+    [fog.near, fog.far] = [34, 110];
+    stage.frame();
+  }
+
+  private stand(bob = 0, sway = 0) {
+    if (this.attacking?.dive) return;
+    this.keeper.pose(this.walking ? shuffle(this.stride, this.walking) : ready(bob, sway));
+  }
+
+  get stood() {
+    return this.keeper.root.position.x;
+  }
+
+  walk(x: number) {
+    if (this.side !== "keeper" || this.attacking?.dive) return;
+    this.goTo = Math.max(-walks, Math.min(walks, x));
+    if (this.walking || Math.abs(this.goTo - this.stood) < 0.03) return;
+    this.walking = Math.sign(this.goTo - this.stood);
+    void this.stage.every((_, gap) => {
+      const left = this.goTo - this.stood;
+      if (this.attacking?.dive || this.side !== "keeper" || Math.abs(left) < 0.02) {
+        this.walking = 0;
+        this.stand();
+        return false;
+      }
+      this.walking = Math.sign(left);
+      const moved = Math.sign(left) * Math.min(Math.abs(left), (pace * gap) / 1000);
+      this.keeper.root.position.x += moved;
+      this.stride += Math.abs(moved) * 7;
+      this.stand();
+      return true;
+    });
   }
 
   set(side: Side, kicker: number, past: Kick[] = []) {
     this.attacking = undefined;
+    if (this.side !== side || kicker !== this.kicker) this.goTo = 0;
     this.side = side;
-    [this.zoom, this.follow, this.after] = [0, 0, 0];
+    [this.zoom, this.after] = [0, 0];
     this.change(kicker);
     this.setBall(0, ballSize, 0);
     this.ball.quaternion.set(0.2, 0.3, 0.1, 0.9).normalize();
-    this.keeper.root.position.set(0, 0, line);
+    this.keeper.root.position.set(this.goTo, 0, line);
     this.keeper.root.rotation.y = 0;
-    this.keeper.pose(ready());
+    this.stand();
     this.shooter.root.position.set(0, 0, 0);
     this.shooter.root.rotation.y = Math.PI;
     this.shooter.pose(this.moves[starts]);
@@ -177,7 +211,7 @@ export class Table {
       await this.stage.animate(1500, (t) => {
         if (mine !== this.turn) return;
         const way = Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI);
-        this.keeper.pose(ready(Math.abs(Math.sin(t * Math.PI * 4)) * Math.sin(t * Math.PI), way));
+        this.stand(Math.abs(Math.sin(t * Math.PI * 4)) * Math.sin(t * Math.PI), way);
         const still = this.moves[starts];
         this.shooter.pose({ ...still, at: still.at.clone().setY(still.at.y - Math.sin(t * Math.PI) * 0.008), chest: still.chest.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.sin(t * Math.PI) * 0.035)) });
       }, true, true);
@@ -186,7 +220,9 @@ export class Table {
   }
 
   private setBall(x: number, y: number, z: number) {
-    this.ball.position.set(x, y, z);
+    const grown = this.side === "keeper" ? 1 + 0.7 * Math.max(0, Math.min(1, 1 - z / far)) : 1;
+    this.ball.scale.setScalar(grown);
+    this.ball.position.set(x, y + (grown - 1) * ballSize, z);
     this.blob.position.set(x, 0.012, z);
     (this.blob.material as MeshBasicMaterial).opacity = Math.max(0.1, 0.8 - y * 0.45);
   }
@@ -210,7 +246,7 @@ export class Table {
       const heat = new Color("#7dff9a").lerp(new Color("#ffd35c"), Math.min(1, shot.power * 1.6)).lerp(new Color("#ff5a3c"), Math.max(0, shot.power * 2.2 - 1.2));
       (this.spread.material as MeshBasicMaterial).color.copy(heat);
       (this.path.material as MeshBasicMaterial).color.copy(heat);
-      const { steps, meets } = fly(shot, { x: 0, y: 1, when: 1 }, "goal");
+      const { steps, meets } = fly(shot, { x: 0, y: 1, when: 1, from: 0 }, "goal");
       const places = Array.from({ length: 15 }, (_, i) => new Vector3(...steps[Math.round((i / 14) * meets)]));
       this.path.geometry.dispose();
       this.path.geometry = new TubeGeometry(new CatmullRomCurve3(places), 28, 0.022, 5);
@@ -230,6 +266,10 @@ export class Table {
     const attack: Attack = { shot, part: 0, over: Promise.resolve() };
     this.attacking = attack;
     attack.over = this.play(attack, slow, here, arrived);
+  }
+
+  get guarding() {
+    return this.side === "keeper";
   }
 
   get under() {
@@ -269,7 +309,7 @@ export class Table {
         steps += 1;
         this.onSound("step", 0.5 + steps * 0.12);
       }
-      if (!attack.dive) keeper.pose(ready(Math.abs(Math.sin(t * 9)) * 0.8, Math.sin(t * 5) * 0.9));
+      this.stand(Math.abs(Math.sin(t * 9)) * 0.8, Math.sin(t * 5) * 0.9);
       if (this.side === "kicker") {
         this.zoom = easeInOut(t) * 0.18;
         this.view();
@@ -278,18 +318,27 @@ export class Table {
     if (!live()) return;
     this.onSound("kick", 0.55 + shot.power * 0.45);
 
-    const flight = fly(shot, { x: 0, y: 1, when: 1 }, "goal");
+    const flight = fly(shot, { x: 0, y: 1, when: 1, from: 0 }, "goal");
     const time = timeOf(shot) * slow * 1000;
     const spin = new Quaternion().setFromAxisAngle(new Vector3(-1, shot.curve * 1.6, 0).normalize(), (0.2 + shot.power * 0.16) / slow);
-    const settled = ready(0.2, 0);
     let leapt = 0;
     let told = false;
+    let [pushed, stood] = [ready(0.2, 0), 0];
     const leaping = (dive: Dive, now: number): Pose => {
+      if (!leapt) {
+        leapt = Math.max(1, Math.min(now, dive.when * time));
+        stood = this.stood;
+        pushed = this.walking ? shuffle(this.stride, this.walking) : pushed;
+      }
+      const long = Math.max(150, time - leapt);
+      const [since, push] = [now - leapt, Math.min(70, long * 0.24)];
+      const part = Math.min(1, Math.max(0, since - push) / (long - push));
+      const quickly = 1 - (1 - part) ** Math.max(2, long / 190);
+      keeper.root.position.x = stood + (dive.from - stood) * Math.min(1, quickly * 1.5);
       const hands = this.handsFor(dive, attack);
-      leapt ||= Math.min(now, dive.when * time);
-      const part = Math.min(1, (now - leapt) / Math.max(150, time - leapt));
-      const crouch = spring(hands.x);
-      return part < 0.24 ? between(settled, crouch, easeOut(part / 0.24)) : between(crouch, reach(hands), easeOut((part - 0.24) / 0.76));
+      const spot = { x: hands.x - dive.from, y: hands.y };
+      const crouch = spring(Math.max(-1, Math.min(1, spot.x)));
+      return since < push ? between(pushed, crouch, easeOut(since / push)) : between(crouch, reach(spot), quickly);
     };
     let [clock, kicked] = [0, 0];
     await stage.every((ms, gap) => {
@@ -308,8 +357,12 @@ export class Table {
       this.ball.quaternion.premultiply(spin);
       if (!quick) shooter.pose(frame(hit + (ms / 1000) * rate));
       const { dive } = attack;
-      keeper.pose(dive && clock >= dive.when * time * 0.98 ? leaping(dive, clock) : ready(0.2, 0));
-      this.track(dive, attack.part);
+      if (!dive) this.stand(0.2);
+      else if (clock >= dive.when * time * 0.98) keeper.pose(leaping(dive, clock));
+      if (this.side === "kicker") {
+        this.zoom = 0.18 + easeInOut(attack.part) * 0.62;
+        this.view();
+      }
       return clock < time;
     });
     if (!live() || !attack.kick) return;
@@ -321,22 +374,14 @@ export class Table {
     return kick?.ending === "saved" ? { x: shot.x, y: Math.max(0.2, Math.min(2.4, shot.y)) } : { x: got.x, y: Math.max(0.25, got.y) };
   }
 
-  private track(dive: Dive | undefined, part: number) {
-    const eased = easeInOut(Math.min(1, part));
-    if (this.side === "kicker") this.zoom = 0.18 + eased * 0.62;
-    else {
-      const to = Math.max(-2.4, Math.min(2.4, dive ? dive.x : this.ball.position.x * part));
-      this.follow += (to - this.follow) * 0.09;
-    }
-    this.view();
-  }
-
   private async finish(kick: Kick, kicked: number, frame: (at: number) => Pose, live: () => boolean) {
     const { keeper, shooter, stage } = this;
     const { shot, dive, ending, by } = kick;
     const attack = { shot, part: 1, kick, over: Promise.resolve() };
     const { steps, meets, caught }: Flight = fly(shot, dive, ending);
-    const hands = this.handsFor(dive, attack);
+    const wrists = this.handsFor(dive, attack);
+    const hands = { x: wrists.x - dive.from, y: wrists.y };
+    keeper.root.position.x = dive.from;
     const [leap, fall] = [reach(hands), landed(hands)];
     const wide = Math.abs(hands.x) > 0.7;
     this.met(caught);
