@@ -69,6 +69,7 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
       const move = moves[event.key];
       if (!move && event.key !== " ") return;
       event.preventDefault();
+      if (event.repeat && event.key === " ") return;
       held.add(event.key);
       if (shooting && event.key === " ") game.go();
       else if (shooting && event.shiftKey && move[0]) game.curl(move[0]);
