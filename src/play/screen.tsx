@@ -8,9 +8,10 @@ import { type Online, place, useOnline, type Wear } from "../online/use-online.t
 import { useOffline } from "../offline.tsx";
 import { loadProfile } from "../profile.ts";
 import type { Stage } from "../stage/stage.ts";
-import { Back, Choice, LevelBar, Looks, Over, type Shout, TableControls, useShouts } from "../ui/parts.tsx";
+import { Back, Choice, LevelBar, Looks, Over, Score, ScoreTarget, type Shout, TableControls, useShouts } from "../ui/parts.tsx";
 import { Room, useRoom } from "../ui/room.tsx";
 import type { View } from "./loop.ts";
+import { matchOver, startRound, targets, winsOf } from "./match.ts";
 import { savedGame } from "./save.ts";
 import type { Base, Seated } from "./seated.ts";
 
@@ -31,6 +32,7 @@ export type Kit<State extends Base, Action, Event, Options, G extends Playable<S
   pieces: string;
   layout?: string;
   seats: number[];
+  rounds?: boolean;
   options: Options;
   demo: State;
   help: ReactNode;
@@ -50,6 +52,17 @@ export const dressed = <State extends Base>(state: State, me: number): State => 
 
 export function createScreen<State extends Base, Action, Event, Options extends object, G extends Playable<State, Action, Event>>(kit: Kit<State, Action, Event, Options, G>) {
   const wear: Wear<Event, State> = { state: dressed };
+
+  const next = (state: State) => {
+    const round = kit.begin(state.players.map(({ name, bot }) => ({ name, bot })), kit.options, (state.turn + 1) % state.players.length, state);
+    return kit.rounds ? startRound(round, state.target, state) : round;
+  };
+  const finished = (state: State) => {
+    const { title, note } = kit.result(state);
+    if (!kit.rounds) return { title, note, more: "Play again" };
+    const won = matchOver(state) ? state.players[winsOf(state).indexOf(state.target!)].name : undefined;
+    return { title: won ? `${won} won the match!` : title, note, score: <Score state={state} />, more: won ? "Play a new match" : "Next round" };
+  };
 
   return function Screen() {
     const [screen, setScreen] = useState<"start" | "looks" | "game">("start");
@@ -87,10 +100,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
       setMatch(undefined);
       setScreen("start");
     };
-    const again = () => {
-      const { state } = view!;
-      begin(kit.begin(state.players.map(({ name, bot }) => ({ name, bot })), kit.options, (state.turn + 1) % state.players.length, state));
-    };
+    const { more, ...result } = over ? finished(view!.state) : { more: "", title: "", note: "" };
 
     return (
       <Room view={holder} ui={ui} ready={Boolean(room)} failed={failed} screen={shown === "game" ? (kit.layout ?? "game") : "start"} over={over}>
@@ -105,10 +115,10 @@ export function createScreen<State extends Base, Action, Event, Options extends 
             {shouts}
             {online.match && !over && <Notice online={online} leave={leave} />}
             {over && (
-              <Over {...kit.result(view!.state)} reward={view!.reward}>
-                {online.room ? <Rematch online={online} leave={leave} /> : (
+              <Over {...result} reward={view!.reward}>
+                {online.room ? <Rematch online={online} leave={leave}>{more}</Rematch> : (
                   <>
-                    <button className="main" type="button" onClick={again}>Play again</button>
+                    <button className="main" type="button" onClick={() => begin(next(view!.state))}>{more}</button>
                     <button type="button" onClick={leave}>Change the game</button>
                   </>
                 )}
@@ -123,6 +133,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
   function Start({ online, begin, looks, helpOpen, openHelp }: { online: Online; begin: (state: State) => void; looks: () => void; helpOpen: boolean; openHelp: (open: boolean) => void }) {
     const [against, setAgainst] = useState<Against>("computer");
     const [count, setCount] = useState(2);
+    const [target, setTarget] = useState(targets[0]);
     const [options, setOptions] = useState(kit.options);
     const [name, setName, clean] = useName();
     const [saved, setSaved] = useState<State>();
@@ -146,12 +157,13 @@ export function createScreen<State extends Base, Action, Event, Options extends 
           onSubmit={(event) => {
             event.preventDefault();
             if (against === "online") {
-              void online.create(options, clean);
+              void online.create(kit.rounds ? { ...options, target } : options, clean);
               return;
             }
             const friends = against === "friends";
             const people = Array.from({ length: several ? count : 2 }, (_, i) => ({ name: friends ? `Player ${i + 1}` : ["You", ...rivals][i], bot: !friends && i > 0 }));
-            begin(kit.begin(people, options, 0));
+            const first = kit.begin(people, options, 0);
+            begin(kit.rounds ? startRound(first, target) : first);
           }}
         >
           <Choice name="against" label="Play with" options={[["computer", "Computer"], ["online", several ? "Friends online" : "Friend online"], ["friends", several ? "Friends, one screen" : "Friend, one screen"]]} value={against} change={setAgainst} />
@@ -159,6 +171,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
           {against === "online" && <NameField name={name} change={setName} />}
           {several && against !== "online" && <Choice name="count" label="Players" options={kit.seats.map((many): [number, string] => [many, String(many)])} value={count} change={setCount} />}
           <kit.Fields options={options} change={(next) => setOptions({ ...options, ...next })} against={against} />
+          {kit.rounds && <ScoreTarget value={target} change={setTarget} />}
           <details open={helpOpen} onToggle={(event) => openHelp(event.currentTarget.open)}>
             <summary>How to play</summary>
             <div className="help">{kit.help}</div>
@@ -167,7 +180,7 @@ export function createScreen<State extends Base, Action, Event, Options extends 
             {against === "online" ? (online.busy ? "Opening a room" : "Open a room") : saved ? "Start a new game" : "Start playing"}
           </button>
           {online.problem && <p role="alert">{online.problem}</p>}
-          {saved && <button type="button" onClick={() => begin(saved)}>Continue last game</button>}
+          {saved && <button type="button" onClick={() => begin(saved.phase === "over" ? next(saved) : saved)}>Continue last game{winsOf(saved).some(Boolean) && ` (${winsOf(saved).join("–")})`}</button>}
           <button type="button" onClick={looks}>Change cloth and {kit.pieces.toLowerCase()}</button>
         </form>
         <CodeForm />

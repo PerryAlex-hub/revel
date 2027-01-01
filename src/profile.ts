@@ -18,6 +18,7 @@ export const badges: Record<string, { name: string; how: string }> = {
   speller: { name: "Word detective", how: "Find a word with 2 wrong letters or fewer" },
   badge: { name: "Long arm of the law", how: "Catch the thief within 3 nights" },
   shadow: { name: "Shadow", how: "Get away from the police on every night" },
+  turkey: { name: "Turkey", how: "Bowl three strikes in a row" },
   streak: { name: "On fire", how: "Win 3 games in a row" },
 };
 

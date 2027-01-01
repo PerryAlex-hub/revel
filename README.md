@@ -6,7 +6,7 @@
 
 ![A Ludo board and a wooden box with number wheels, on an indigo adire cloth](docs/table.jpg)
 
-> Status: early development. Eight games work, against the computer, with friends online, or with friends on one screen.
+> Status: early development. Nine games work, against the computer, with friends online, or with friends on one screen.
 
 **Play it at [revel.ifechinwokedi.workers.dev](https://revel.ifechinwokedi.workers.dev/).**
 
@@ -20,6 +20,7 @@
 | Last Card | 1 to 4 | Match the shape or the number, and empty your hand first |
 | Guess My Word | 1 to 2 | Hide a word, and find your rival's letter by letter |
 | Police and Thief | 1 to 2 | Sneak from house to house at night, or hunt the one who does |
+| Bowling | 1 to 4 | Swipe to roll the ball and knock down all ten pins |
 
 ## Play without internet
 
@@ -56,6 +57,7 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 
 - Drop discs into a wooden frame that stands on the table.
 - The computer has three levels. It looks further ahead on the harder ones.
+- Play to 3 wins, 5 wins, or with no limit.
 
 ## Snakes and ladders
 
@@ -78,11 +80,20 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 
 - Hide any word of five, six or seven letters, or let the game pick one for you.
 - A right letter turns over every copy of it and lets you guess again. The computer has three levels.
+- Play to 3 wins, 5 wins, or with no limit.
 
 ## Police and Thief
 
 - The thief moves one house a night, unseen. The police search one house a night, and learn how far away the thief is and how old any footprints are.
 - Then you swap, and whoever stayed free for more nights wins. At the end of each round you see the path the thief took.
+- Play to 3 wins, 5 wins, or with no limit.
+
+## Bowling
+
+- Drag the ball to place it, then swipe up. A faster swipe rolls it harder, and a bent swipe bends the ball.
+- A small physics engine, written for this game, moves the ball and the pins. The same throw always knocks down the same pins, so the server can work out each online throw for itself.
+- Bowl 5 frames or the full 10. Strikes and spares are added up for you.
+- On a keyboard, use the left and right arrows, then the space bar.
 
 ## Run it
 
@@ -126,7 +137,7 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/ludo/rules.ts` | The rules, with no graphics, so the browser and the server share them |
 | `src/ludo/bot.ts` | The computer player |
 | `src/ludo/table.ts` | The board and seeds in 3D |
-| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice`, `src/last-card`, `src/guess-my-word`, `src/police-and-thief` | The same parts for each of the other games |
+| `src/dead-and-wounded`, `src/four-in-a-row`, `src/snakes-and-ladders`, `src/liars-dice`, `src/last-card`, `src/guess-my-word`, `src/police-and-thief`, `src/bowling` | The same parts for each of the other games |
 | `src/games.ts` | The list of games, which the homepage and the server both read |
 | `src/play` | The start screen and turn loop that the newer games share |
 | `src/online` | Rooms, messages and the connection for online play |

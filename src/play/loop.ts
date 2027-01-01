@@ -4,6 +4,7 @@ import type { Link, Sent } from "../online/link.ts";
 import type { Table } from "../online/table.ts";
 import { loadProfile, type Result, type Reward, reward, saveProfile } from "../profile.ts";
 import type { Shout } from "../ui/parts.tsx";
+import { matchOver } from "./match.ts";
 import { save } from "./save.ts";
 import type { Base } from "./seated.ts";
 
@@ -148,7 +149,9 @@ export abstract class Loop<State extends Base, Action, Event> {
     const best = winner === undefined ? undefined : state.players[winner];
     if (state.players.some(({ bot }) => bot)) {
       const won = best?.bot === false;
-      const result = reward(loadProfile(), { won, rivals: state.players.length - 1, ...this.earned(state, won) });
+      const earned = this.earned(state, won);
+      const extra = earned.extra + (won && matchOver(state) ? state.target! * 5 : 0);
+      const result = reward(loadProfile(), { won, rivals: state.players.length - 1, ...earned, extra });
       saveProfile(result.profile);
       this.reward = result.reward;
     }

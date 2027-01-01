@@ -3,6 +3,7 @@ import { table as deadAndWounded } from "../dead-and-wounded/online.ts";
 import { table as guessMyWord } from "../guess-my-word/online.ts";
 import { table as lastCard } from "../last-card/online.ts";
 import { table as policeAndThief } from "../police-and-thief/online.ts";
+import { table as bowling } from "../bowling/online.ts";
 import { table as fourInARow } from "../four-in-a-row/online.ts";
 import { table as liarsDice } from "../liars-dice/online.ts";
 import { table as ludo } from "../ludo/online.ts";
@@ -20,6 +21,7 @@ export const tables = {
   "last-card": lastCard,
   "guess-my-word": guessMyWord,
   "police-and-thief": policeAndThief,
+  bowling,
 } satisfies Record<GameName, unknown> as unknown as Record<GameName, AnyTable>;
 
 export type Seat = { token: string; name: string; covered: boolean; left?: boolean };

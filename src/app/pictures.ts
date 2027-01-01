@@ -1,3 +1,4 @@
+import bowling from "./pictures/bowling.webp";
 import type { StaticImageData } from "next/image";
 import type { GameName } from "../games.ts";
 import deadAndWounded from "./pictures/dead-and-wounded.webp";
@@ -18,4 +19,5 @@ export const pictures: Record<GameName, StaticImageData> = {
   "last-card": lastCard,
   "guess-my-word": guessMyWord,
   "police-and-thief": policeAndThief,
+  bowling,
 };
