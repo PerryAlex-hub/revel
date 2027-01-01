@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- Penalty shootout has real-looking players made in Blender, a run-up and kick taken from a real person's recorded movement, a full crowd, and recorded sounds for the kick, the save, the post, the net and the crowd.
+- Shooting shows the path of the ball, a power meter and how far off the shot could land, with a choice of bend.
+- Keeping goal is now seen from behind the keeper. You see the shot coming and react to it, instead of guessing before the kick.
+
 ### Added
 
 - Penalty shootout in 3D: swipe to shoot, choose where to dive, and go to sudden death when it is level.

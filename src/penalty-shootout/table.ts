@@ -1,280 +1,98 @@
-import {
-  AdditiveBlending,
-  BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  DynamicDrawUsage,
-  Group,
-  InstancedMesh,
-  LatheGeometry,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  Points,
-  PointsMaterial,
-  Quaternion,
-  type Raycaster,
-  SphereGeometry,
-  Sprite,
-  SpriteMaterial,
-  Vector2,
-  Vector3,
-} from "three";
+import { AdditiveBlending, CatmullRomCurve3, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, type Raycaster, RingGeometry, SphereGeometry, TubeGeometry, Vector3 } from "three";
 import { colours } from "../palette.ts";
 import type { Cloth, Finish } from "../profile.ts";
 import { Confetti } from "../stage/confetti.ts";
-import { random } from "../stage/random.ts";
 import { calm, easeInOut, easeOut, type Stage } from "../stage/stage.ts";
-import { canvas, glowTexture, normals, shadowTexture, texture } from "../stage/textures.ts";
-import { between, cheer, Figure, held, landed, moved, type Pose, reach, ready, run, sorry, stand, swingBack, swingThrough } from "./figure.ts";
-import { ballSize, bar, depth, far, type Flight, half, perSecond, type Spot } from "./flight.ts";
+import { shadowTexture } from "../stage/textures.ts";
+import kicking from "./assets/kick.json" with { type: "json" };
+import { footballSkin, ringSkin } from "./ball.ts";
+import { ballSize, type Dive, far, fly, type Flight, perSecond, reached, type Shot, type Spot, spreadOf, timeOf } from "./flight.ts";
+import { Player, type Strip } from "./player.ts";
+import { beaten, cheer, held, landed, reach, ready, sorry, spring } from "./poses.ts";
+import { between, moved, type Pose, readMoves } from "./rig.ts";
 import type { Kick } from "./rules.ts";
+import { type Ground, loadGround, Stadium } from "./stadium.ts";
 
 export type Side = "kicker" | "keeper";
-const line = far + 0.18;
-const slowly = 1.25;
-const shirts = [colours[3].hex, colours[0].hex];
-const keeperShirts = [colours[2].hex, colours[1].hex];
+export type Sound = "kick" | "goal" | "caught" | "parried" | "post" | "wide" | "step" | "bounce" | "land";
+export type Cast = { players: Player[]; ground: Ground };
+type Attack = { shot: Shot; part: number; kick?: Kick; dive?: Dive; over: Promise<void> };
 
-const grass = () => {
-  const blades = canvas(1024, (context, n) => {
-    const next = random(5);
-    context.fillStyle = "#2c6b2b";
-    context.fillRect(0, 0, n, n);
-    for (let i = 0; i < 26000; i++) {
-      const light = next();
-      context.strokeStyle = light > 0.55 ? `rgb(${92 + light * 50} ${150 + light * 50} ${58} / 0.34)` : `rgb(14 52 20 / 0.36)`;
-      context.lineWidth = 1 + next() * 1.6;
-      const [x, y, lean, long] = [next() * n, next() * n, (next() - 0.5) * 9, 6 + next() * 13];
-      context.beginPath();
-      context.moveTo(x, y);
-      context.lineTo(x + lean, y - long);
-      context.stroke();
-    }
-  });
-  return { map: texture(blades), normalMap: texture(normals(blades, 2.2), { colour: false }) };
-};
+const line = far + 0.2;
+const starts = 16;
+const quicker = 1.12;
+const strips: { field: Strip; goal: Strip }[] = [
+  { field: { shirt: colours[3].hex, shorts: "#f2f2ee", socks: colours[3].hex, trim: "#fff4dc", boots: "#ff7a1a", number: 9 }, goal: { shirt: "#f0b21f", shorts: "#15181f", socks: "#f0b21f", trim: "#15181f", boots: "#20c5e8", number: 1 } },
+  { field: { shirt: colours[0].hex, shorts: colours[0].hex, socks: "#f4f4f0", trim: "#ffffff", boots: "#e8ff3a", number: 10 }, goal: { shirt: "#e85a9b", shorts: "#2a1324", socks: "#e85a9b", trim: "#2a1324", boots: "#f4f4f0", number: 1 } },
+];
 
-const stripes = () =>
-  texture(canvas(256, (context, n) => {
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, n, n);
-    context.fillStyle = "#b9c9b4";
-    context.fillRect(0, 0, n, n / 2);
-  }));
-
-const netting = () =>
-  texture(canvas(128, (context, n) => {
-    context.strokeStyle = "#fff";
-    context.lineWidth = 7;
-    context.strokeRect(0, 0, n, n);
-  }));
-
-const footballSkin = () => {
-  const golden = (1 + Math.sqrt(5)) / 2;
-  const corners: Vector3[] = [];
-  for (const a of [-1, 1]) for (const b of [-golden, golden]) corners.push(new Vector3(0, a, b), new Vector3(a, b, 0), new Vector3(b, 0, a));
-  for (const corner of corners) corner.normalize();
-  const faces: Vector3[] = [];
-  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) {
-    const [a, b, c] = [corners[i], corners[j], corners[k]];
-    if (a.dot(b) > 0.4 && b.dot(c) > 0.4 && a.dot(c) > 0.4) faces.push(new Vector3().add(a).add(b).add(c).normalize());
-  }
-  const centres = [...corners.map((at) => at.multiplyScalar(1 / 2.327)), ...faces.map((at) => at.multiplyScalar(1 / 2.267))];
-  return texture(canvas(512, (context, n) => {
-    const image = context.createImageData(n, n);
-    const pixels = new Uint32Array(image.data.buffer);
-    for (let v = 0; v < n; v++) {
-      const [high, wide] = [Math.cos(((v + 0.5) / n) * Math.PI), Math.sin(((v + 0.5) / n) * Math.PI)];
-      for (let u = 0; u < n; u++) {
-        const angle = (u / n) * Math.PI * 2;
-        const [x, z] = [-Math.cos(angle) * wide, Math.sin(angle) * wide];
-        let [best, second, which] = [0, 0, 0];
-        for (let i = 0; i < 32; i++) {
-          const near = centres[i].x * x + centres[i].y * high + centres[i].z * z;
-          if (near > best) [second, best, which] = [best, near, i];
-          else if (near > second) second = near;
-        }
-        const seam = best - second < 0.0042;
-        pixels[v * n + u] = seam ? 0xff55504c : which < 12 ? 0xff1f1a18 : 0xfff6f8fa;
-      }
-    }
-    context.putImageData(image, 0, 0);
-  }));
-};
-
-const jersey = (colour: string, number: number, { line: trim }: Cloth) =>
-  texture(canvas(512, (context, n) => {
-    context.fillStyle = colour;
-    context.fillRect(0, 0, n, n);
-    context.strokeStyle = trim;
-    context.globalAlpha = 0.3;
-    context.lineWidth = 3;
-    for (let x = 0; x < 8; x++) for (let ring = 1; ring < 5; ring++) {
-      context.beginPath();
-      context.arc((x + 0.5) * (n / 8), n, ring * 15, 0, 7);
-      context.stroke();
-    }
-    context.globalAlpha = 1;
-    context.fillStyle = "#fff8ea";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = `900 ${n * 0.3}px "Gabarito Variable", system-ui, sans-serif`;
-    context.save();
-    context.translate(n / 2, n * 0.47);
-    context.scale(0.62, 1);
-    context.fillText(String(number), 0, 0);
-    context.restore();
-  }));
-
-const ringSkin = (colour: string) =>
-  texture(canvas(128, (context, n) => {
-    context.strokeStyle = colour;
-    context.lineWidth = 9;
-    context.beginPath();
-    context.arc(n / 2, n / 2, n * 0.4, 0, 7);
-    context.stroke();
-    context.fillStyle = colour;
-    context.beginPath();
-    context.arc(n / 2, n / 2, n * 0.07, 0, 7);
-    context.fill();
-  }));
+export async function gather(): Promise<Cast> {
+  const [ade, tobi, ground] = await Promise.all([Player.load("ade"), Player.load("tobi"), loadGround()]);
+  return { players: [ade, tobi], ground };
+}
 
 export class Table {
-  onSound: (sound: "kick" | "goal" | "saved" | "post" | "wide" | "step") => void = () => {};
+  onSound: (sound: Sound, strength: number) => void = () => {};
   private readonly stage: Stage;
+  private readonly players: Player[];
+  private readonly stadium: Stadium;
   private readonly confetti: Confetti;
+  private readonly moves = readMoves(kicking);
   private readonly ball: Mesh;
   private readonly ballPaint = new MeshStandardMaterial({ map: footballSkin(), roughness: 0.3, envMapIntensity: 1.2 });
   private readonly blob: Mesh;
-  private readonly figures: Figure[] = ["#7a4a2c", "#5a3520"].map((tone) => new Figure(tone));
-  private readonly boards = new MeshStandardMaterial({ roughness: 0.5, emissive: "#ffffff", emissiveIntensity: 0.55 });
+  private readonly aims = new Group();
+  private readonly ring: Mesh;
+  private readonly spread: Mesh;
+  private readonly path: Mesh;
   private readonly marks: Mesh[] = [];
-  private readonly aims: Mesh;
-  private readonly net: Mesh;
-  private readonly netRest: Float32Array;
-  private readonly behind = new Group();
-  private readonly opposite = new Group();
-  private readonly fans: InstancedMesh[] = [];
-  private readonly flashes: Points;
+  private attacking?: Attack;
+  private cloth!: Cloth;
   private side: Side = "kicker";
   private portrait = true;
   private kicker = 0;
-  private idle = 0;
+  private turn = 0;
   private party?: ReturnType<typeof setInterval>;
   private zoom = 0;
+  private follow = 0;
+  private after = 0;
 
-  constructor(stage: Stage) {
+  constructor(stage: Stage, { players, ground }: Cast) {
     this.stage = stage;
+    this.players = players;
     this.confetti = new Confetti(stage);
     const { scene, lamp, camera } = stage;
     camera.near = 0.3;
     camera.far = 140;
-    lamp.color.set("#f3f5ff");
-    lamp.intensity = 3.4;
-    lamp.position.set(-13, 21, 6);
+    scene.environmentIntensity = 0.62;
+    lamp.color.set("#f6f6ff");
+    lamp.intensity = 3.6;
+    lamp.position.set(-13, 21, 9);
     lamp.target.position.set(0, 0, -6);
     Object.assign(lamp.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 5, far: 46 });
-    lamp.shadow.normalBias = 0.02;
+    lamp.shadow.normalBias = 0.015;
     lamp.shadow.camera.updateProjectionMatrix();
     scene.add(lamp.target);
+    this.stadium = new Stadium(stage, ground);
+    for (const player of players) scene.add(player.root);
 
-    const flat = (wide: number, long: number, x: number, high: number, z: number, material: Mesh["material"], to: Group | typeof scene = scene) => {
-      const mesh = new Mesh(new PlaneGeometry(wide, long), material);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, high, z);
-      mesh.receiveShadow = true;
-      to.add(mesh);
-      return mesh;
-    };
-    const turf = grass();
-    turf.map.repeat.set(36, 36);
-    turf.normalMap.repeat.set(36, 36);
-    flat(90, 90, 0, 0, 6, new MeshStandardMaterial({ ...turf, roughness: 0.95, envMapIntensity: 0.35 }));
-    const mown = stripes();
-    mown.repeat.set(1, 8);
-    flat(90, 88, 0, 0.003, 0, new MeshBasicMaterial({ map: mown, transparent: true, opacity: 0.16, depthWrite: false, color: "#dff5cf" }));
-    const chalk = new MeshStandardMaterial({ color: "#eef3ea", roughness: 1, transparent: true, opacity: 0.86, depthWrite: false });
-    const paint = (wide: number, long: number, x: number, z: number) => (flat(wide, long, x, 0.008, z, chalk).renderOrder = 1);
-    paint(70, 0.12, 0, far);
-    paint(18.3, 0.12, 0, far + 5.5);
-    paint(40.3, 0.12, 0, far + 16.5);
-    for (const side of [-1, 1]) {
-      paint(0.12, 5.5, side * 9.15, far + 2.75);
-      paint(0.12, 16.5, side * 20.15, far + 8.25);
-    }
-    const spot = new Mesh(new CylinderGeometry(0.11, 0.11, 0.004, 24), chalk);
-    spot.position.y = 0.008;
-    scene.add(spot);
-
-    const white = new MeshStandardMaterial({ color: "#fbfcff", roughness: 0.28, emissive: "#ffffff", emissiveIntensity: 0.12 });
-    const pole = (from: Vector3, to: Vector3, thick: number) => {
-      const mesh = new Mesh(new CylinderGeometry(thick, thick, from.distanceTo(to) + thick, 18), white);
-      mesh.position.copy(from).lerp(to, 0.5);
-      mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      mesh.castShadow = true;
-      scene.add(mesh);
-    };
-    const [wide, tall, back] = [half + 0.06, bar + 0.06, far - depth];
-    pole(new Vector3(-wide, tall, far), new Vector3(wide, tall, far), 0.06);
-    for (const side of [-wide, wide]) {
-      pole(new Vector3(side, 0, far), new Vector3(side, tall, far), 0.06);
-      pole(new Vector3(side, 0.02, far), new Vector3(side, 0.02, back), 0.025);
-      pole(new Vector3(side, 0, back), new Vector3(side, tall, back), 0.02);
-      pole(new Vector3(side, tall, far), new Vector3(side, tall, back), 0.02);
-    }
-    const mesh = netting();
-    const string = (across: number, up: number) => {
-      const map = mesh.clone();
-      map.repeat.set(across / 0.14, up / 0.14);
-      return new MeshBasicMaterial({ map, alphaMap: map, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, color: "#dfe6f5" });
-    };
-    this.net = new Mesh(new PlaneGeometry(wide * 2, tall, 36, 14), string(wide * 2, tall));
-    this.net.position.set(0, tall / 2, back);
-    const shape = this.net.geometry.attributes.position as BufferAttribute;
-    shape.setUsage(DynamicDrawUsage);
-    this.netRest = shape.array.slice() as Float32Array;
-    scene.add(this.net);
-    for (const side of [-wide, wide]) {
-      const edge = new Mesh(new PlaneGeometry(depth, tall), string(depth, tall));
-      edge.rotation.y = Math.PI / 2;
-      edge.position.set(side, tall / 2, far - depth / 2);
-      scene.add(edge);
-    }
-    flat(wide * 2, depth, 0, tall, far - depth / 2, string(wide * 2, depth)).receiveShadow = false;
-
-    scene.add(this.behind, this.opposite);
-    this.stand(this.behind, 11);
-    this.stand(this.opposite, 12);
-    this.behind.position.z = -22.5;
-    this.opposite.position.z = 30;
-    this.opposite.rotation.y = Math.PI;
-    const next = random(3);
-    const places = new Float32Array(90 * 3);
-    for (let i = 0; i < 90; i++) places.set([(next() - 0.5) * 50, 2.5 + next() * 8, -24.5 - next() * 7], i * 3);
-    const shine = new BufferGeometry();
-    shine.setAttribute("position", new BufferAttribute(places, 3));
-    this.flashes = new Points(shine, new PointsMaterial({ map: glowTexture(), color: "#ffffff", size: 1.5, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
-    this.flashes.visible = false;
-    scene.add(this.flashes);
-
-    for (const figure of this.figures) scene.add(figure.root);
-    this.ball = new Mesh(new SphereGeometry(ballSize, 32, 24), this.ballPaint);
+    this.ball = new Mesh(new SphereGeometry(ballSize, 40, 28), this.ballPaint);
     this.ball.castShadow = true;
-    const dark = new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
-    this.blob = flat(0.42, 0.42, 0, 0.012, 0, dark);
+    this.blob = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
+    this.blob.rotation.x = -Math.PI / 2;
     this.blob.renderOrder = 2;
-    scene.add(this.ball);
-    this.aims = new Mesh(new PlaneGeometry(0.75, 0.75), new MeshBasicMaterial({ map: ringSkin("#ffd35c"), transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide }));
-    this.aims.renderOrder = 5;
-    this.aims.visible = false;
-    scene.add(this.aims);
-    const old = new MeshBasicMaterial({ map: ringSkin("#ffffff"), transparent: true, opacity: 0.5, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide });
+    scene.add(this.ball, this.blob);
+
+    const bright = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide } as const;
+    this.ring = new Mesh(new PlaneGeometry(0.42, 0.42), new MeshBasicMaterial({ map: ringSkin("#ffffff"), ...bright }));
+    this.spread = new Mesh(new RingGeometry(0.94, 1, 56), new MeshBasicMaterial({ color: "#ffd35c", ...bright }));
+    this.path = new Mesh(new SphereGeometry(0.01), new MeshBasicMaterial({ color: "#ffd35c", opacity: 0.6, blending: AdditiveBlending, ...bright }));
+    for (const mesh of [this.ring, this.spread, this.path]) mesh.renderOrder = 5;
+    this.path.frustumCulled = false;
+    this.aims.add(this.ring, this.spread);
+    this.aims.visible = this.path.visible = false;
+    scene.add(this.aims, this.path);
+    const old = new MeshBasicMaterial({ map: ringSkin("#ffffff"), opacity: 0.5, ...bright });
     for (let i = 0; i < 6; i++) {
       const mark = new Mesh(new PlaneGeometry(0.34, 0.34), old);
       mark.renderOrder = 4;
@@ -289,136 +107,59 @@ export class Table {
     this.setBall(0, ballSize, 0);
   }
 
-  private stand(group: Group, seed: number) {
-    const next = random(seed);
-    const [rows, seats] = [13, 84];
-    const concrete = new MeshStandardMaterial({ color: "#131a36", roughness: 0.95 });
-    for (let row = 0; row < rows; row++) {
-      const step = new Mesh(new BoxGeometry(62, 0.5, 0.95), concrete);
-      step.position.set(0, 0.9 + row * 0.5, -1.4 - row * 0.9);
-      group.add(step);
-    }
-    const front = new Mesh(new PlaneGeometry(62, 1), this.boards);
-    front.position.set(0, 0.5, 0.05);
-    group.add(front);
-    const roof = new Mesh(new BoxGeometry(64, 0.4, 11), new MeshBasicMaterial({ color: "#0c1230" }));
-    roof.position.set(0, 12.6, -8);
-    group.add(roof);
-    const bright = new MeshBasicMaterial({ color: new Color("#eef4ff").multiplyScalar(2.2), toneMapped: false });
-    const glare = new SpriteMaterial({ map: glowTexture(), color: "#cfe0ff", blending: AdditiveBlending, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let i = -3; i <= 3; i++) {
-      const bank = new Mesh(new BoxGeometry(3.4, 0.42, 0.2), bright);
-      bank.position.set(i * 8, 12.2, -2.3);
-      const glow = new Sprite(glare);
-      glow.scale.set(11, 7, 1);
-      glow.position.set(i * 8, 12.1, -2);
-      group.add(bank, glow);
-    }
-    const shirt = new MeshStandardMaterial({ roughness: 0.95 });
-    const body = new LatheGeometry([[0.17, -0.34], [0.185, -0.1], [0.22, 0.1], [0.225, 0.2], [0.17, 0.28], [0.06, 0.32], [0, 0.33]].map(([radius, high]) => new Vector2(radius, high)), 8);
-    const skin = new MeshStandardMaterial({ roughness: 0.8 });
-    const people: { at: Vector3; size: number }[] = [];
-    for (let row = 0; row < rows; row++) {
-      for (let seat = 0; seat < seats; seat++) {
-        if (next() < 0.07) continue;
-        people.push({ at: new Vector3((seat - seats / 2 + 0.5 + (next() - 0.5) * 0.3) * 0.72, 1.58 + row * 0.5, -1.35 - row * 0.9 + (next() - 0.5) * 0.15), size: 0.9 + next() * 0.22 });
-      }
-    }
-    const palette = [...colours.map(({ hex }) => hex), "#cfc8ba", "#27345f", "#27345f", "#17255a", "#17255a", "#22283c", "#22283c", "#5d2637"];
-    const tones = ["#8a5636", "#6b4028", "#9c6743", "#543320", "#b98259"];
-    const colour = new Color();
-    for (let part = 0; part < 3; part++) {
-      const mine = people.filter((_, i) => i % 3 === part);
-      const bodies = new InstancedMesh(body, shirt, mine.length);
-      const heads = new InstancedMesh(new SphereGeometry(0.125, 7, 6), skin, mine.length);
-      mine.forEach(({ at, size }, i) => {
-        bodies.setMatrixAt(i, new Matrix4().compose(at, new Quaternion(), new Vector3(size * (1 + next() * 0.15), size, size * 0.62)));
-        heads.setMatrixAt(i, new Matrix4().compose(at.clone().add(new Vector3((next() - 0.5) * 0.06, 0.47 * size, 0.02)), new Quaternion(), new Vector3(size, size * 1.15, size)));
-        bodies.setColorAt(i, colour.set(palette[Math.floor(next() * palette.length)]).multiplyScalar(0.3 + next() * 0.45));
-        heads.setColorAt(i, colour.set(tones[Math.floor(next() * tones.length)]));
-      });
-      this.fans.push(bodies, heads);
-      group.add(bodies, heads);
-    }
-  }
-
   dress(cloth: Cloth, finish: Finish) {
-    this.boards.map?.dispose();
-    const wide = texture(canvas(1024, (context, n) => {
-      context.fillStyle = cloth.ground;
-      context.fillRect(0, 0, n, n);
-      context.strokeStyle = cloth.line;
-      context.globalAlpha = 0.55;
-      for (const x of [0, n / 2, n]) for (let ring = 1; ring < 9; ring++) {
-        context.lineWidth = ring % 2 ? 8 : 3;
-        context.beginPath();
-        context.ellipse(x, n, ring * 22, ring * 112, 0, 0, 7);
-        context.stroke();
-      }
-      context.globalAlpha = 1;
-      context.fillStyle = "#f7ecd8";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.scale(1, 6);
-      context.font = '900 118px "Gabarito Variable", system-ui, sans-serif';
-      for (const x of [n / 4, (n * 3) / 4]) context.fillText("Revel", x, n / 12);
-    }));
-    wide.repeat.set(10, 1);
-    this.boards.map = this.boards.emissiveMap = wide;
-    this.boards.needsUpdate = true;
-    Object.assign(this.ballPaint, { roughness: Math.max(0.2, finish.roughness), metalness: finish.metalness * 0.5 });
     this.cloth = cloth;
+    this.stadium.dress(cloth);
+    Object.assign(this.ballPaint, { roughness: Math.max(0.2, finish.roughness), metalness: finish.metalness * 0.5 });
     this.change(this.kicker);
     this.stage.mood(cloth.night);
     this.stage.redraw(true);
   }
-  private cloth!: Cloth;
 
   private change(kicker: number) {
     this.kicker = kicker;
-    this.figures.forEach((figure, i) => {
-      const colour = i === kicker ? shirts[i] : keeperShirts[i];
-      if (this.cloth) figure.wear(jersey(colour, i === kicker ? 9 : 1, this.cloth), new Color(colour), i !== kicker);
-    });
+    if (this.cloth) this.players.forEach((player, i) => player.wear(i === kicker ? strips[i].field : strips[i].goal, this.cloth, i !== kicker));
   }
 
   private get keeper() {
-    return this.figures[1 - this.kicker];
+    return this.players[1 - this.kicker];
   }
 
   private get shooter() {
-    return this.figures[this.kicker];
+    return this.players[this.kicker];
   }
 
   private view() {
+    const { zoom, follow, after, portrait } = this;
     const kicking = this.side === "kicker";
-    const { zoom } = this;
     const eye = kicking
-      ? this.portrait ? { at: [0, 1.75, 3.5 - zoom * 3], to: [0, 1.15, far], fov: 62 - zoom * 4 } : { at: [0, 1.75, 6.4 - zoom * 4.5], to: [0, 0.5, far], fov: 33 }
-      : this.portrait ? { at: [0, 2.9, far - 14.5], to: [0, 1.9, far + 4], fov: 62 } : { at: [0, 2.7, far - 11.5], to: [0, 1.1, far + 3], fov: 31 };
+      ? portrait
+        ? { at: [0.75 - zoom * 0.1 - after * 0.95, 1.95, 5.3 - zoom * 1.5 + after * 1.2], to: [0.12 - zoom * 0.12 - after * 0.9, 0.85 + zoom * 0.1, far], fov: 56 - zoom * 9 }
+        : { at: [0.95 - zoom * 0.2 + after * 0.3, 1.95, 6.6 - zoom * 1.8 + after * 1.2], to: [0.15 - zoom * 0.15 - after * 0.2, 0.65 + zoom * 0.1, far], fov: 33 - zoom * 6 }
+      : portrait
+        ? { at: [follow * 0.5 - 0.85, 2.05, far - 4.9], to: [follow * 0.62 - 0.35, 1.75, far + 3], fov: 70 }
+        : { at: [follow * 0.25 - 1, 2, far - 6.4], to: [follow * 0.3 - 0.3, 1.3, far + 3], fov: 46 };
     this.stage.eye = { at: new Vector3(...eye.at), to: new Vector3(...eye.to), fov: eye.fov };
-    this.behind.visible = kicking;
-    this.opposite.visible = !kicking;
+    this.stadium.look(kicking);
     const fog = this.stage.scene.fog as unknown as { near: number; far: number };
     [fog.near, fog.far] = [26, 110];
     this.stage.frame();
   }
 
   set(side: Side, kicker: number, past: Kick[] = []) {
+    this.attacking = undefined;
     this.side = side;
-    this.zoom = 0;
+    [this.zoom, this.follow, this.after] = [0, 0, 0];
     this.change(kicker);
     this.setBall(0, ballSize, 0);
     this.ball.quaternion.set(0.2, 0.3, 0.1, 0.9).normalize();
     this.keeper.root.position.set(0, 0, line);
     this.keeper.root.rotation.y = 0;
-    this.keeper.root.visible = true;
     this.keeper.pose(ready());
-    this.shooter.root.visible = side === "keeper";
-    this.shooter.root.position.set(1.5, 0, 3);
-    this.shooter.root.rotation.y = Math.PI + 0.45;
-    this.shooter.pose(stand);
-    this.aims.visible = false;
+    this.shooter.root.position.set(0, 0, 0);
+    this.shooter.root.rotation.y = Math.PI;
+    this.shooter.pose(this.moves[starts]);
+    this.aim();
     const shown = past.slice(-this.marks.length);
     this.marks.forEach((mark, i) => {
       mark.visible = i < shown.length;
@@ -430,13 +171,17 @@ export class Table {
   }
 
   private async bounce() {
-    const mine = ++this.idle;
+    const mine = ++this.turn;
     if (calm()) return;
-    while (mine === this.idle) {
-      await this.stage.animate(900, (t) => {
-        if (mine === this.idle) this.keeper.pose(ready(Math.sin(t * Math.PI * 2)));
+    while (mine === this.turn) {
+      await this.stage.animate(1500, (t) => {
+        if (mine !== this.turn) return;
+        const way = Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI);
+        this.keeper.pose(ready(Math.abs(Math.sin(t * Math.PI * 4)) * Math.sin(t * Math.PI), way));
+        const still = this.moves[starts];
+        this.shooter.pose({ ...still, at: still.at.clone().setY(still.at.y - Math.sin(t * Math.PI) * 0.008), chest: still.chest.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.sin(t * Math.PI) * 0.035)) });
       }, true, true);
-      await new Promise((done) => setTimeout(done, 1500));
+      await new Promise((done) => setTimeout(done, 1100));
     }
   }
 
@@ -453,140 +198,200 @@ export class Table {
     return { x: origin.x + direction.x * reach, y: origin.y + direction.y * reach };
   }
 
-  ground(ray: Raycaster): { x: number; z: number } | undefined {
-    const { origin, direction } = ray.ray;
-    if (direction.y > -0.005) return;
-    const reach = -origin.y / direction.y;
-    return { x: origin.x + direction.x * reach, z: origin.z + direction.z * reach };
+  ballOnScreen() {
+    return this.stage.onScreen(this.ball.position);
   }
 
-  aim(spot?: Spot) {
-    this.aims.visible = Boolean(spot);
-    if (spot) {
-      this.aims.position.set(spot.x, spot.y, far);
-      this.aims.scale.setScalar(this.side === "keeper" ? 1.5 : 1);
+  aim(shot?: Shot) {
+    this.aims.visible = this.path.visible = Boolean(shot);
+    if (shot) {
+      this.aims.position.set(shot.x, shot.y, far);
+      this.spread.scale.setScalar(spreadOf(shot) + 0.06);
+      const heat = new Color("#7dff9a").lerp(new Color("#ffd35c"), Math.min(1, shot.power * 1.6)).lerp(new Color("#ff5a3c"), Math.max(0, shot.power * 2.2 - 1.2));
+      (this.spread.material as MeshBasicMaterial).color.copy(heat);
+      (this.path.material as MeshBasicMaterial).color.copy(heat);
+      const { steps, meets } = fly(shot, { x: 0, y: 1, when: 1 }, "goal");
+      const places = Array.from({ length: 15 }, (_, i) => new Vector3(...steps[Math.round((i / 14) * meets)]));
+      this.path.geometry.dispose();
+      this.path.geometry = new TubeGeometry(new CatmullRomCurve3(places), 28, 0.022, 5);
     }
     this.stage.redraw();
   }
 
-  async runUp(live: () => boolean) {
-    const figure = this.shooter;
-    if (!figure.root.visible) return;
-    const from = figure.root.position.clone();
-    const to = new Vector3(0.16, 0, 0.42);
-    let feet = 0;
-    await this.stage.animate(calm() ? 1 : 950, (t) => {
-      if (!live()) return;
-      const way = easeInOut(t) * 0.35 + t * 0.65;
-      figure.root.position.lerpVectors(from, to, way);
-      figure.pose(t < 0.84 ? between(stand, run(way * 15), Math.min(1, t * 6)) : between(run(0.84 * 15), swingBack, (t - 0.84) / 0.16));
-      if (Math.floor(way * 4.6) > feet) {
-        feet += 1;
-        this.onSound("step");
-      }
-    });
+  get part(): number | undefined {
+    return this.attacking && this.attacking.part;
   }
 
-  async strike({ steps, meets, caught }: Flight, kick: Kick, live: () => boolean, met: () => void) {
-    const { shot, dive, ending } = kick;
-    this.idle += 1;
-    this.aims.visible = false;
+  attack(shot: Shot, { slow, live, arrived }: { slow: number; live: () => boolean; arrived: () => void }) {
+    const mine = ++this.turn;
+    const here = () => mine === this.turn && live();
+    this.aim();
     for (const mark of this.marks) mark.visible = false;
+    const attack: Attack = { shot, part: 0, over: Promise.resolve() };
+    this.attacking = attack;
+    attack.over = this.play(attack, slow, here, arrived);
+  }
+
+  get under() {
+    return Boolean(this.attacking);
+  }
+
+  dive(dive: Dive) {
+    if (this.attacking) this.attacking.dive ??= dive;
+  }
+
+  async settle(kick: Kick, met: (caught: boolean) => void) {
+    const attack = this.attacking;
+    if (!attack) return;
+    attack.dive ??= kick.dive;
+    attack.kick = kick;
+    this.met = met;
+    await attack.over;
+  }
+  private met: (caught: boolean) => void = () => {};
+
+  private async play(attack: Attack, slow: number, live: () => boolean, arrived: () => void) {
     const quick = calm();
-    const { keeper, shooter } = this;
-    const hands = ending === "saved" ? { x: shot.x, y: Math.max(0.2, Math.min(2.35, shot.y)) } : dive;
-    const [start, leap, fall] = [ready(), reach(hands.x, hands.y), landed(hands.x)];
-    const crouch: Pose = { ...start, at: [hands.x * 0.08, 0.68, 0], lean: [0.45, 0, -hands.x * 0.06] };
-    this.onSound("kick");
-    const time = (meets / perSecond) * slowly * 1000;
-    const spin = new Quaternion().setFromAxisAngle(new Vector3(-1, shot.curve * 1.6, 0).normalize(), 0.2 + shot.power * 0.16);
-    let last = 0;
-    const through = this.stage.animate(quick ? 1 : 420, (t) => live() && shooter.pose(t < 0.35 ? between(swingBack, swingThrough, t / 0.35) : between(swingThrough, stand, easeInOut((t - 0.35) / 0.65))));
-    const long = caught ? 750 : ((steps.length - 1 - meets) / perSecond) * 1000 * 1.1;
-    let hit = false;
-    await this.stage.animate(quick ? 300 : time + long, (t) => {
+    const { keeper, shooter, moves, stage } = this;
+    const { hit, rate } = kicking;
+    const { shot } = attack;
+    const frame = (at: number): Pose => {
+      const i = Math.min(moves.length - 1, Math.max(0, Math.floor(at)));
+      return at >= moves.length - 1 ? moves[moves.length - 1] : between(moves[i], moves[i + 1], at - i);
+    };
+    let steps = 0;
+    const planted = [31, 42, 51, 58];
+    await stage.animate(quick ? 1 : ((hit - starts) / rate / quicker) * 1000, (t) => {
       if (!live()) return;
-      const now = t * (time + long);
-      const at = now < time ? (now / time) * meets : Math.min(steps.length - 1, meets + ((now - time) / 1000 / 1.1) * perSecond);
-      const i = Math.floor(at);
-      const [before, after] = [steps[i], steps[Math.min(steps.length - 1, i + 1)]];
-      this.setBall(...(before.map((value, k) => value + (after[k] - value) * (at - i)) as [number, number, number]));
-      for (; last < i; last++) this.ball.quaternion.premultiply(spin);
-      if (now < time) {
-        const part = now / time;
-        keeper.pose(part < 0.3 ? between(start, crouch, part / 0.3) : between(crouch, leap, easeOut((part - 0.3) / 0.7)));
-      } else {
-        const part = Math.min(1, (now - time) / 430);
-        keeper.pose(between(leap, fall, part * part));
-        if (caught) {
-          const held = between(leap, fall, part * part).hands;
-          this.setBall((held[0][0] + held[1][0]) / 2, (held[0][1] + held[1][1]) / 2 + 0.05, line + 0.24);
-        }
-        if (!hit) {
-          hit = true;
-          met();
-          this.onSound(ending);
-          this.celebrateKick(kick);
-        }
+      const at = starts + (hit - starts) * t;
+      shooter.pose(frame(at));
+      if (!quick && at > planted[steps]) {
+        steps += 1;
+        this.onSound("step", 0.5 + steps * 0.12);
       }
+      if (!attack.dive) keeper.pose(ready(Math.abs(Math.sin(t * 9)) * 0.8, Math.sin(t * 5) * 0.9));
       if (this.side === "kicker") {
-        this.zoom = easeInOut(Math.min(1, now / (time + 250)));
+        this.zoom = easeInOut(t) * 0.18;
         this.view();
       }
     });
-    await through;
-  }
+    if (!live()) return;
+    this.onSound("kick", 0.55 + shot.power * 0.45);
 
-  private celebrateKick({ shot, ending, by }: Kick) {
-    if (ending === "goal") {
-      this.ripple(shot);
-      if (!calm()) this.confetti.burst(new Vector3(0, 1.2, far - 1), [shirts[by], "#ffffff"], 40, 0.6);
-    }
-    if (ending === "goal" || ending === "saved") this.stage.shake(0.05);
-    this.leap(ending === "goal" ? 1 : 0.45);
-  }
-
-  private ripple({ x, y }: Spot) {
-    const shape = this.net.geometry.attributes.position as BufferAttribute;
-    void this.stage.animate(calm() ? 1 : 1300, (t) => {
-      const force = Math.exp(-t * 4.5) * Math.cos(t * 15) * Number(t < 1);
-      for (let i = 0; i < shape.count; i++) {
-        const [dx, dy] = [this.netRest[i * 3] - x, this.netRest[i * 3 + 1] + this.net.position.y - y];
-        shape.setZ(i, -Math.exp(-(dx * dx + dy * dy) / 0.9) * 0.62 * force);
+    const flight = fly(shot, { x: 0, y: 1, when: 1 }, "goal");
+    const time = timeOf(shot) * slow * 1000;
+    const spin = new Quaternion().setFromAxisAngle(new Vector3(-1, shot.curve * 1.6, 0).normalize(), (0.2 + shot.power * 0.16) / slow);
+    const settled = ready(0.2, 0);
+    let leapt = 0;
+    let told = false;
+    const leaping = (dive: Dive, now: number): Pose => {
+      const hands = this.handsFor(dive, attack);
+      leapt ||= Math.min(now, dive.when * time);
+      const part = Math.min(1, (now - leapt) / Math.max(150, time - leapt));
+      const crouch = spring(hands.x);
+      return part < 0.24 ? between(settled, crouch, easeOut(part / 0.24)) : between(crouch, reach(hands), easeOut((part - 0.24) / 0.76));
+    };
+    let [clock, kicked] = [0, 0];
+    await stage.every((ms, gap) => {
+      if (!live()) return false;
+      kicked = ms;
+      const waits = !attack.kick && clock > time * 0.8;
+      clock = Math.min(attack.kick ? time : time * 0.97, clock + gap * (waits ? 0.35 : 1));
+      attack.part = clock / time;
+      if (attack.part > 0.93 && !attack.kick && !told) {
+        told = true;
+        arrived();
       }
-      shape.needsUpdate = true;
-    }, false);
+      const at = attack.part * flight.meets;
+      const i = Math.min(flight.meets - 1, Math.floor(at));
+      this.setBall(...(flight.steps[i].map((value, k) => value + (flight.steps[i + 1][k] - value) * (at - i)) as [number, number, number]));
+      this.ball.quaternion.premultiply(spin);
+      if (!quick) shooter.pose(frame(hit + (ms / 1000) * rate));
+      const { dive } = attack;
+      keeper.pose(dive && clock >= dive.when * time * 0.98 ? leaping(dive, clock) : ready(0.2, 0));
+      this.track(dive, attack.part);
+      return clock < time;
+    });
+    if (!live() || !attack.kick) return;
+    await this.finish(attack.kick, kicked, frame, live);
   }
 
-  private leap(power: number) {
-    if (calm()) return;
-    this.flashes.visible = true;
-    void this.stage.animate(1900, (t) => {
-      const fade = Math.min(1, (1 - t) * 3);
-      this.fans.forEach((mesh, i) => (mesh.position.y = Math.abs(Math.sin(t * 17 + Math.floor(i / 2) * 1.3)) * 0.24 * power * fade));
-      this.flashes.geometry.setDrawRange(Math.floor(t * 22) * 4, 4);
-      if (t === 1) this.flashes.visible = false;
-    }, false);
+  private handsFor(dive: Dive, { shot, kick }: Attack): Spot {
+    const got = reached(dive, shot);
+    return kick?.ending === "saved" ? { x: shot.x, y: Math.max(0.2, Math.min(2.4, shot.y)) } : { x: got.x, y: Math.max(0.25, got.y) };
   }
 
-  async react({ ending, shot, dive }: Kick, caught: boolean, live: () => boolean) {
+  private track(dive: Dive | undefined, part: number) {
+    const eased = easeInOut(Math.min(1, part));
+    if (this.side === "kicker") this.zoom = 0.18 + eased * 0.62;
+    else {
+      const to = Math.max(-2.4, Math.min(2.4, dive ? dive.x : this.ball.position.x * part));
+      this.follow += (to - this.follow) * 0.09;
+    }
+    this.view();
+  }
+
+  private async finish(kick: Kick, kicked: number, frame: (at: number) => Pose, live: () => boolean) {
+    const { keeper, shooter, stage } = this;
+    const { shot, dive, ending, by } = kick;
+    const attack = { shot, part: 1, kick, over: Promise.resolve() };
+    const { steps, meets, caught }: Flight = fly(shot, dive, ending);
+    const hands = this.handsFor(dive, attack);
+    const [leap, fall] = [reach(hands), landed(hands)];
+    const wide = Math.abs(hands.x) > 0.7;
+    this.met(caught);
+    this.onSound(ending === "saved" ? (caught ? "caught" : "parried") : ending, 0.6 + shot.power * 0.4);
+    if (ending === "goal") {
+      this.stadium.ripple(shot);
+      if (!calm()) this.confetti.burst(new Vector3(0, 1.2, far - 1), [strips[by].field.shirt, "#ffffff"], 40, 0.6);
+    }
+    if (ending === "goal" || ending === "saved") stage.shake(0.05);
+    this.stadium.leap(ending === "goal" ? 1 : 0.4);
+
     const scored = ending === "goal";
-    const { keeper, shooter } = this;
-    const from = this.shooter.root.position.clone();
-    const happy = (t: number): Pose => ({ ...cheer, at: [0, 0.99 + Math.abs(Math.sin(t * 9)) * 0.14, 0], feet: cheer.feet.map(([x, y, z]) => [x, y + Math.abs(Math.sin(t * 9)) * 0.14, z]) as Pose["feet"] });
-    if (calm()) return;
-    const x = (ending === "saved" ? shot : dive).x;
-    const [low, here] = [landed(x), Math.abs(x) < 0.75 ? 0 : x * 0.72];
-    await this.stage.animate(1000, (t) => {
-      if (!live()) return;
-      const eased = Math.min(1, t * 2.6);
-      shooter.root.position.copy(from);
-      shooter.pose(between(stand, scored ? happy(t) : sorry, eased));
-      if (scored) return;
-      const up = moved(caught ? held : happy(t), here);
-      const pose = between(low, up, easeInOut(eased));
+    const last = frame(1e9);
+    const spot = { x: last.at.x, z: last.at.z };
+    const from = wide ? hands.x * 0.72 : hands.x * 0.6;
+    const long = calm() ? 400 : 2500;
+    let [down, hops, tumble] = [false, 0, 1];
+    let low = steps[meets][1];
+    await stage.every((ms) => {
+      if (!live()) return false;
+      const at = Math.min(steps.length - 1.001, meets + (ms / 1000) * perSecond);
+      const i = Math.floor(at);
+      const place = steps[i].map((value, k) => value + (steps[i + 1][k] - value) * (at - i)) as [number, number, number];
+      const landing = Math.min(1, ms / 430);
+      let pose = between(leap, fall, landing * landing);
+      if (landing === 1 && !down) {
+        down = true;
+        if (wide) this.onSound("land", 0.7);
+      }
+      const up = easeInOut(Math.min(1, Math.max(0, (ms - 780) / 620)));
+      const calmly = Math.max(0, (ms - 1100) / 1000);
+      if (up > 0) pose = between(pose, moved(caught ? held() : scored ? beaten() : ending === "saved" ? cheer(calmly) : held(), from), up);
       keeper.pose(pose);
-      if (caught) this.setBall((pose.hands[0][0] + pose.hands[1][0]) / 2, (pose.hands[0][1] + pose.hands[1][1]) / 2, line + 0.16 + pose.hands[0][2] * 0.5);
+      if (caught) {
+        const [a, b] = keeper.grips;
+        const grip = a.clone().add(b).multiplyScalar(0.5).add(keeper.root.position);
+        const pull = Math.min(1, ms / 90);
+        this.setBall(...(place.map((value, k) => value + (grip.getComponent(k) + (k === 2 ? 0.07 : 0) - value) * pull) as [number, number, number]));
+      } else {
+        if (place[1] <= ballSize + 0.005 && low > ballSize + 0.03 && hops < 3) this.onSound("bounce", 0.5 / ++hops);
+        low = place[1];
+        tumble *= 0.985;
+        this.ball.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(-0.8, 0.3, 0.5).normalize(), 0.16 * tumble));
+        this.setBall(...place);
+      }
+      const since = (kicked + ms) / 1000;
+      const after = easeInOut(Math.min(1, Math.max(0, (since - 1.05) / 0.4)));
+      const mood = Math.max(0, since - 1.05);
+      shooter.pose(after > 0 ? between(frame(kicking.hit + since * kicking.rate), moved(scored ? cheer(mood) : sorry(mood), spot.x, 0, spot.z), after) : frame(kicking.hit + since * kicking.rate));
+      if (this.side === "kicker") {
+        this.zoom = Math.min(1, 0.8 + ms / 2500);
+        this.after = easeInOut(Math.min(1, Math.max(0, (ms - 700) / 900)));
+        this.view();
+      }
+      return ms < long;
     });
   }
 
@@ -595,15 +400,16 @@ export class Table {
     this.calmDown();
     const burst = () => {
       this.confetti.burst(new Vector3((Math.random() - 0.5) * 5, 1.6, far + 2), [...colours.map(({ hex }) => hex), "#fff3d6"], 80, 0.9);
-      this.leap(1);
+      this.stadium.leap(1);
     };
     burst();
-    this.party = setInterval(burst, 900);
+    this.party = setInterval(burst, 1100);
     setTimeout(() => this.calmDown(), 4200);
   }
 
   rest() {
-    this.idle += 1;
+    this.turn += 1;
+    this.attacking = undefined;
   }
 
   calmDown() {

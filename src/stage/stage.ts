@@ -139,13 +139,7 @@ export class Stage {
       const [a, b] = [...fingers.values()];
       return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) };
     };
-    const aim = (event: PointerEvent) => {
-      const area = canvas.getBoundingClientRect();
-      const x = ((event.clientX - area.left) / area.width) * 2 - 1;
-      const y = 1 - ((event.clientY - area.top) / area.height) * 2;
-      this.raycaster.setFromCamera(new Vector2(x, y), this.camera);
-      return this.raycaster;
-    };
+    const aim = ({ clientX, clientY }: PointerEvent) => this.cast(clientX, clientY);
     canvas.addEventListener("pointerleave", () => this.onPoint());
     canvas.addEventListener("pointerdown", (event) => {
       this.onPoint(fingers.size === 0 ? aim(event) : undefined);
@@ -286,6 +280,35 @@ export class Stage {
       this.camera.position.x += Math.sin(t * 46) * force;
       this.camera.position.y += Math.cos(t * 39) * force;
       if (t === 1) this.frame();
+    });
+  }
+
+  cast(x: number, y: number): Raycaster {
+    const area = this.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(new Vector2(((x - area.left) / area.width) * 2 - 1, 1 - ((y - area.top) / area.height) * 2), this.camera);
+    return this.raycaster;
+  }
+
+  onScreen(place: Vector3): { x: number; y: number } {
+    const area = this.canvas.getBoundingClientRect();
+    const { x, y } = place.clone().project(this.camera);
+    return { x: area.left + ((x + 1) / 2) * area.width, y: area.top + ((1 - y) / 2) * area.height };
+  }
+
+  every(step: (ms: number, gap: number) => boolean): Promise<void> {
+    return new Promise((done) => {
+      let [start, last] = [0, 0];
+      const item: Running = { start: performance.now(), duration: Infinity, shadows: true, gentle: false, done: () => {}, step: () => {
+        const now = performance.now();
+        start ||= now;
+        const going = step(now - start, Math.min(50, now - (last || now)));
+        last = now;
+        if (going) return;
+        this.running.delete(item);
+        done();
+      } };
+      this.running.add(item);
+      this.redraw(true);
     });
   }
 

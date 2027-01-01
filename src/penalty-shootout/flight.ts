@@ -1,5 +1,6 @@
 export type Spot = { x: number; y: number };
 export type Shot = Spot & { curve: number; power: number };
+export type Dive = Spot & { when: number };
 export type Ending = "goal" | "saved" | "post" | "wide";
 export type Flight = { steps: [number, number, number][]; meets: number; caught: boolean };
 
@@ -14,30 +15,38 @@ const post = 0.06;
 const clamp = (value: unknown, low: number, high: number) => Math.round(Math.max(low, Math.min(high, Number.isFinite(value) ? (value as number) : 0)) * 1000) / 1000;
 
 export const fairShot = ({ x, y, curve, power }: Partial<Shot>): Shot => ({ x: clamp(x, -6, 6), y: clamp(y, ballSize, 4.5), curve: clamp(curve, -1, 1), power: clamp(power, 0, 1) });
-export const fairDive = ({ x, y }: Partial<Spot>): Spot => ({ x: clamp(x, -3.3, 3.3), y: clamp(y, 0.3, 2.2) });
+export const fairDive = ({ x, y, when }: Partial<Dive>): Dive => ({ x: clamp(x, -3.3, 3.3), y: clamp(y, 0.3, 2.3), when: clamp(when, 0, 1) });
+export const diveTo = (angle: number): Spot => ({ x: 3 * Math.cos(angle), y: 0.5 + 1.6 * Math.max(0, Math.sin(angle)) ** 0.8 - 0.1 * Math.max(0, -Math.sin(angle)) });
 
 export const timeOf = ({ power }: Pick<Shot, "power">) => -far / (15 + 15 * power);
 export const spreadOf = ({ curve, power }: Pick<Shot, "curve" | "power">) => 0.1 + power * power * 0.75 + Math.abs(curve) * 0.12;
 
-export function gapTo(dive: Spot, { x, y }: Spot): number {
-  const from = { x: dive.x * 0.42, y: Math.min(dive.y, 0.9) };
-  const [dx, dy] = [dive.x - from.x, dive.y - from.y];
+const chest = 1.15;
+
+export function reached({ x, y, when }: Dive, shot: Pick<Shot, "power">): Spot {
+  const share = Math.min(1, (timeOf(shot) * (1 - when)) / (0.07 + 0.075 * Math.hypot(x, y - chest)));
+  return { x: x * share, y: chest + (y - chest) * share };
+}
+
+export function gapTo(hands: Spot, { x, y }: Spot): number {
+  const from = { x: hands.x * 0.35, y: Math.min(hands.y, 0.9) };
+  const [dx, dy] = [hands.x - from.x, hands.y - from.y];
   const size = dx * dx + dy * dy;
   const along = size === 0 ? 0 : Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / size));
   return Math.hypot(x - from.x - dx * along, y - from.y - dy * along);
 }
 
-export function judge(shot: Shot, dive: Spot): Ending {
+export function judge(shot: Shot, dive: Dive): Ending {
   const side = Math.abs(shot.x);
   const edge = post + ballSize;
   const onPost = Math.abs(side - half - post) < edge && shot.y < bar + post * 2;
   const onBar = Math.abs(shot.y - bar - post) < edge && side < half + post * 2;
   if (onPost || onBar) return "post";
   if (side > half || shot.y > bar) return "wide";
-  return gapTo(dive, shot) < 0.58 + timeOf(shot) * 0.8 ? "saved" : "goal";
+  return gapTo(reached(dive, shot), shot) < 0.34 + timeOf(shot) * 0.55 ? "saved" : "goal";
 }
 
-export function fly(shot: Shot, dive: Spot, ending: Ending): Flight {
+export function fly(shot: Shot, dive: Dive, ending: Ending): Flight {
   const time = timeOf(shot);
   const meets = Math.round(time * perSecond);
   const lob = 0.12 + (1 - shot.power) * 0.5;
@@ -47,7 +56,8 @@ export function fly(shot: Shot, dive: Spot, ending: Ending): Flight {
     return [shot.x * t + shot.curve * 1.3 * arch, Math.max(ballSize, ballSize + (shot.y - ballSize) * t + lob * arch), far * t];
   };
   for (let i = 0; i <= meets; i++) steps.push(at(i / meets));
-  const caught = ending === "saved" && shot.power < 0.75 && Math.hypot(shot.x - dive.x, shot.y - dive.y) < 0.45;
+  const hands = reached(dive, shot);
+  const caught = ending === "saved" && shot.power < 0.75 && Math.hypot(shot.x - hands.x, shot.y - hands.y) < 0.5;
   if (caught) return { steps, meets, caught };
 
   const [x, y, z] = at(1);
