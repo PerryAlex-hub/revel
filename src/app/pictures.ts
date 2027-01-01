@@ -7,6 +7,7 @@ import guessMyWord from "./pictures/guess-my-word.webp";
 import lastCard from "./pictures/last-card.webp";
 import liarsDice from "./pictures/liars-dice.webp";
 import ludo from "./pictures/ludo.webp";
+import penaltyShootout from "./pictures/penalty-shootout.webp";
 import policeAndThief from "./pictures/police-and-thief.webp";
 import snakesAndLadders from "./pictures/snakes-and-ladders.webp";
 
@@ -20,4 +21,5 @@ export const pictures: Record<GameName, StaticImageData> = {
   "guess-my-word": guessMyWord,
   "police-and-thief": policeAndThief,
   bowling,
+  "penalty-shootout": penaltyShootout,
 };

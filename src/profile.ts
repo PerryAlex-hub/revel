@@ -19,6 +19,8 @@ export const badges: Record<string, { name: string; how: string }> = {
   badge: { name: "Long arm of the law", how: "Catch the thief within 3 nights" },
   shadow: { name: "Shadow", how: "Get away from the police on every night" },
   turkey: { name: "Turkey", how: "Bowl three strikes in a row" },
+  hands: { name: "Safe hands", how: "Save 3 penalties in one shootout" },
+  ice: { name: "Ice cold", how: "Score every penalty in a shootout" },
   streak: { name: "On fire", how: "Win 3 games in a row" },
 };
 

@@ -131,6 +131,33 @@ function tone(from: number, { to = from, wait = 0, long = 0.25, loud = 0.3, type
   wave.stop(start + long + 0.02);
 }
 
+export function roar(loud: number) {
+  if (!context || !on.effects) return;
+  const start = context.currentTime;
+  const long = 1.4 + loud * 1.4;
+  const buffer = context.createBuffer(2, Math.round(context.sampleRate * long), context.sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const data = buffer.getChannelData(side);
+    for (let i = 0, low = 0; i < data.length; i++) data[i] = low = low * 0.72 + (Math.random() * 2 - 1) * 0.5;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(loud * 0.7, start + 0.22);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + long);
+  for (const [pitch, sharp] of [[620, 1.1], [1150, 1.8]]) {
+    const voice = context.createBiquadFilter();
+    voice.type = "bandpass";
+    voice.Q.value = sharp;
+    voice.frequency.setValueAtTime(pitch * 0.8, start);
+    voice.frequency.linearRampToValueAtTime(pitch * (loud > 0.7 ? 1.2 : 0.7), start + long * 0.5);
+    source.connect(voice).connect(gain);
+  }
+  gain.connect(volume.effects!);
+  source.start();
+}
+
 export function rumble(long: number) {
   if (!context || !on.effects) return () => {};
   const start = context.currentTime;
@@ -223,6 +250,19 @@ export const effects = {
   },
   step: () => knock(0.3, 0.35 + Math.random() * 0.15),
   strike: () => [0, 4, 7, 9, 12].forEach((i, at) => tone(note(i), { wait: at * 0.07, long: at === 4 ? 0.9 : 0.25, loud: 0.26, type: "triangle" })),
+  kick: () => {
+    knock(1, 0.4);
+    tone(150, { to: 55, long: 0.13, loud: 0.6 });
+  },
+  net: () => [0, 0.03, 0.07, 0.12].forEach((after) => setTimeout(() => knock(0.3, 3.6), after * 1000)),
+  gloves: () => {
+    knock(1, 0.7);
+    tone(210, { to: 120, long: 0.1, loud: 0.3 });
+  },
+  clang: () => {
+    knock(0.9, 2.2);
+    [523, 1289, 2117].forEach((pitch, i) => tone(pitch, { long: 0.9 - i * 0.2, loud: 0.2 - i * 0.05 }));
+  },
   whistle: () => [0, 0.16, 0.32].forEach((wait) => tone(2100, { to: 2350, wait, long: 0.14, loud: 0.12 })),
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {
