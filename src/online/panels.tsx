@@ -173,7 +173,7 @@ export function Say({ say }: { say: (phrase: number) => void }) {
   );
 }
 
-export function Rematch({ online, leave }: { online: Online; leave: () => void }) {
+export function Rematch({ online, leave, children = "Play again" }: { online: Online; leave: () => void; children?: ReactNode }) {
   const { room } = online;
   if (!room) return null;
   const asked = room.again.includes(room.seat);
@@ -182,7 +182,7 @@ export function Rematch({ online, leave }: { online: Online; leave: () => void }
   return (
     <>
       <button className="main" type="button" disabled={asked || alone} onClick={online.again}>
-        {alone ? "Everyone else has left" : asked ? `Waiting for ${others.join(" and ")}` : "Play again"}
+        {alone ? "Everyone else has left" : asked ? `Waiting for ${others.join(" and ")}` : children}
       </button>
       <button type="button" onClick={leave}>Leave the room</button>
     </>

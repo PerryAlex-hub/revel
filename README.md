@@ -49,6 +49,7 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 
 - Hide a number with no digit repeated, then take turns to guess. **Dead** is a right digit in the right place, and **wounded** is a right digit in the wrong place.
 - Play the computer at three levels, or a friend.
+- Every round you win adds to the score. Play to 3 wins, 5 wins, or with no limit.
 - Every guess is written on a slate, and you can cross off digits you have ruled out.
 
 ## Four in a row
