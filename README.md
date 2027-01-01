@@ -21,7 +21,7 @@
 | Guess My Word | 1 to 2 | Hide a word, and find your rival's letter by letter |
 | Police and Thief | 1 to 2 | Sneak from house to house at night, or hunt the one who does |
 | Bowling | 1 to 4 | Swipe to roll the ball and knock down all ten pins |
-| Penalty shootout | 1 to 2 | Swipe to shoot past the keeper, then dive to save your rival's shots |
+| Penalty shootout | 1 to 2 | Aim, pick your power and shoot, then get in goal and dive to save your rival's shots |
 
 ## Play without internet
 
@@ -98,10 +98,13 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 
 ## Penalty shootout
 
-- Take turns to shoot and to keep goal. The keeper chooses where to dive first, and the kicker never sees it.
-- Swipe to where you want the ball. A faster shot is harder to save, but it lands further from where you aimed.
+- Take turns to shoot and to keep goal.
+- To shoot, hold and drag up. A line shows the path of the ball, and a circle shows how far off it could land. The power goes up and down while you hold, so let go when you like it. A faster shot is harder to save, but its circle is bigger.
+- Bend the ball left or right, or curve a quick flick.
+- In goal, you see the shot coming. Swipe the way you want to dive. Dive too late and you won't reach it. The ball flies slower than a real one, so that you have time to react.
+- On a keyboard, aim with the arrows, press space to start the power and space again to shoot. In goal, the arrows dive.
 - Take 3 or 5 kicks each, then sudden death if it is level. Play to 3 wins, 5 wins, or with no limit.
-- The normal and sharp computers remember where you shoot. On one screen, the keeper chooses while the kicker looks away.
+- The normal and sharp computers remember where you shoot. On one screen, pass it to the keeper after you aim.
 
 ## Run it
 
@@ -151,16 +154,18 @@ The free plan has daily limits. If they run out, rooms stop opening until the ne
 | `src/online` | Rooms, messages and the connection for online play |
 | `server/worker.ts` | The server: it keeps each room and passes moves along |
 | `src/stage` | The camera, light, dice and textures that every game will share |
-| `src/audio` | The sound effects and a song for each game, made by code |
-| `scripts` | Makes the file that saves the site for playing offline |
+| `src/audio` | The sound effects and a song for each game, made by code, and the player for recorded sounds |
+| `scripts` | Makes the file that saves the site for playing offline. `scripts/players` builds the footballers in Blender, and `scripts/sounds` mixes the football recordings |
 | `src/profile.ts` | Points, levels, badges and unlocks |
 | `src/ui` | The React parts that every game shares: menus, buttons and the 3D room |
 
 - **The dice are fair.** Secure random numbers pick the result first. Then a physics engine throws the dice, and each one is turned so that the picked number lands on top.
-- **The games use no image or music files.** The wood, cloth and board are drawn in code, and the music is played by code too. The pictures on the homepage were taken from the games.
+- **Almost everything is made by code.** The wood, cloth and boards are drawn in code, and the music is played by code too. The pictures on the homepage were taken from the games.
+- **Penalty shootout is the exception.** Its players were made in Blender, its run-up and kick come from a real person's recorded movement, and its sounds are recordings. [CREDITS.md](CREDITS.md) says where each part came from.
+- **The keeper always gets time to react.** Online, the ball slows near the goal on the shooter's screen until the keeper's dive arrives, so a slow connection doesn't cost a save.
 - **The menu comes first.** Every page is built in advance, so the menu appears before the 3D has loaded.
 - **It rests when nothing moves.** A new picture is drawn only when something changes, which saves battery.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE). The people whose free work is used here are in [CREDITS.md](CREDITS.md).

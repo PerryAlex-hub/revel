@@ -203,7 +203,6 @@ for (const [game, choose] of Object.entries(moves)) {
       if (game === "last-card") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cards).hands[1 - i].every((card) => card === -1)));
       if (game === "guess-my-word") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Words).words[1 - i] === ""));
       if (game === "police-and-thief") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Town).thief === i || (now.state as Town).path.every((house) => house === -1)));
-      if (game === "penalty-shootout") assert.ok(players.every(({ now }, i) => now.count !== count || i !== (now.state as Kicks).kicker || !(now.state as Kicks).dive));
       if (game === "liars-dice") players.forEach(({ now }, i) => assert.ok(now.count !== count || (now.state as Cups).dice[1 - i].every((value) => value === 0)));
       player.send({ kind: "act", count, action: choose(player.now.state as never) as never });
       await Promise.all(players.map((each) => each.until(() => each.now.count === count + 1)));
