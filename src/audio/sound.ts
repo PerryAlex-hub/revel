@@ -131,6 +131,31 @@ function tone(from: number, { to = from, wait = 0, long = 0.25, loud = 0.3, type
   wave.stop(start + long + 0.02);
 }
 
+export function rumble(long: number) {
+  if (!context || !on.effects) return () => {};
+  const start = context.currentTime;
+  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0, low = 0; i < data.length; i++) data[i] = (low = low * 0.96 + (Math.random() * 2 - 1) * 0.04) * 6;
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(260, start);
+  filter.frequency.linearRampToValueAtTime(620, start + long);
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.5, start + 0.12);
+  source.connect(filter).connect(gain).connect(volume.effects!);
+  source.start();
+  const stop = () => {
+    gain.gain.setTargetAtTime(0, context!.currentTime, 0.06);
+    source.stop(context!.currentTime + 0.4);
+  };
+  return stop;
+}
+
 export function knock(strength: number, bright = 1) {
   if (!context || !on.effects) return;
   const buffer = context.createBuffer(1, Math.round(context.sampleRate * 0.09), context.sampleRate);
@@ -197,6 +222,7 @@ export const effects = {
     tone(587, { long: 0.14, loud: 0.14 });
   },
   step: () => knock(0.3, 0.35 + Math.random() * 0.15),
+  strike: () => [0, 4, 7, 9, 12].forEach((i, at) => tone(note(i), { wait: at * 0.07, long: at === 4 ? 0.9 : 0.25, loud: 0.26, type: "triangle" })),
   whistle: () => [0, 0.16, 0.32].forEach((wait) => tone(2100, { to: 2350, wait, long: 0.14, loud: 0.12 })),
   turn: () => tone(784, { long: 0.18, loud: 0.1 }),
   win: () => [0, 2, 4, 5, 4, 5, 7, 10].forEach((i, at) => {

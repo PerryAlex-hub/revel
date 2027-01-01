@@ -65,6 +65,7 @@ button.icon { display: grid; place-content: center; width: 44px; padding: 0; }
 .camera { position: absolute; bottom: calc(118px + var(--safe-b)); display: grid; gap: 8px; }
 .turns { left: 12px; }
 .zooms { right: 12px; }
+.people .won { padding: 1px 7px; border-radius: 99px; background: var(--maize); color: #24160a; font-size: 13px; font-weight: 800; }
 .people li { position: relative; overflow: hidden; }
 .track { position: absolute; inset: auto 0 0; height: 3px; }
 .track i { display: block; height: 100%; background: var(--maize); transition: width 0.4s; }
@@ -167,6 +168,15 @@ details[open] summary::after { content: "Hide"; }
 .night + .said { margin-top: -8px; }
 .clue { color: var(--quiet); font-size: 15px; text-align: center; margin-top: -6px; text-shadow: 0 1px 8px var(--night); }
 .ui[data-screen="town"] { --bottom: 122px; }
+.ui[data-screen="lane"] { --top: 40px; --bottom: 70px; }
+.ui[data-screen="lane"] .camera, .ui[data-screen="lane"] [aria-label="See from above"], .ui[data-screen="lane"] [aria-label="Centre the board"] { display: none; }
+.ui[data-screen="lane"] .said:not(:empty) { width: fit-content; margin-inline: auto; padding: 6px 14px; border-radius: 12px; background: rgb(16 24 62 / 0.86); }
+.sheet { position: absolute; top: calc(108px + var(--safe-t)); left: 12px; right: 12px; display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: center; pointer-events: none; }
+.sheet li { flex: 1; display: grid; padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: rgb(16 24 62 / 0.78); font-size: 13px; line-height: 1.35; white-space: pre; }
+.sheet li:last-child { flex: 1.35; }
+.sheet li[aria-current] { border-color: var(--maize); }
+.sheet span { color: var(--quiet); font-weight: 700; }
+.sheet b { font-size: 15px; }
 .help { display: grid; gap: 8px; }
 .help p { margin: 0; }
 .dead { color: #ff8a75; }
@@ -227,6 +237,8 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .ui[data-screen="letters"]:has(.letters .row) { --bottom: 256px; }
   .actions.letters { width: 560px; }
   .ui[data-screen="town"] { --bottom: 104px; }
+  .ui[data-screen="lane"] { --top: 20px; --bottom: 40px; }
+  .sheet { top: 62px; left: 50%; right: auto; translate: -50%; width: 440px; }
   .ui[data-screen="town"] .actions { width: 460px; }
   .ui[data-screen="low"] .camera { bottom: 24px; }
   .keys { grid-template-columns: repeat(10, 1fr); }
@@ -264,6 +276,8 @@ p[role="alert"] { margin-top: 8px; color: #ffb3a3; }
   .actions.letters { width: 312px; }
   .keyboard button { min-height: 40px; font-size: 16px; }
   .ui[data-screen="town"] { --bottom: 12px; }
+  .ui[data-screen="lane"] { --top: 12px; --bottom: 12px; }
+  .sheet { top: 10px; left: 138px; right: 180px; translate: none; width: auto; }
   .ui[data-screen="town"] .actions { width: 156px; }
   .row.bidding { flex-wrap: wrap; }
   .row.bidding output { flex: 1; }

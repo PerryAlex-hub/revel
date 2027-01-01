@@ -1,4 +1,4 @@
-export const kinds = { board: "Board and cards", bluff: "Guessing and bluffing" } as const;
+export const kinds = { board: "Board and cards", bluff: "Guessing and bluffing", sport: "Sports" } as const;
 
 export const games = [
   { id: "ludo", name: "Ludo", kind: "board", about: "Race your seeds home and send rivals back to the start.", seats: [2, 4] },
@@ -9,6 +9,7 @@ export const games = [
   { id: "last-card", name: "Last Card", kind: "board", about: "Match the shape or the number, and get rid of your cards first.", seats: [2, 4] },
   { id: "guess-my-word", name: "Guess My Word", kind: "bluff", about: "Hide a word, then find every letter of your rival's.", seats: [2, 2] },
   { id: "police-and-thief", name: "Police and Thief", kind: "bluff", about: "Sneak from house to house at night, or hunt the one who does.", seats: [2, 2] },
+  { id: "bowling", name: "Bowling", kind: "sport", about: "Swipe to roll, bend it into the pocket, and knock them all down.", seats: [2, 4] },
 ] as const satisfies readonly { id: string; name: string; kind: keyof typeof kinds; about: string; seats: readonly [number, number] }[];
 
 export type GameName = (typeof games)[number]["id"];

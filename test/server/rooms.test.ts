@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { after, before, test } from "node:test";
+import { chooseThrow } from "../../src/bowling/bot.ts";
+import type { State as Frames } from "../../src/bowling/rules.ts";
 import { chooseGuess } from "../../src/dead-and-wounded/bot.ts";
 import type { State as Codes } from "../../src/dead-and-wounded/rules.ts";
 import { chooseMove } from "../../src/ludo/bot.ts";
@@ -76,7 +78,7 @@ class Visitor {
 
   get now() {
     const last = this.heard.findLast((message) => message.kind === "event" || message.kind === "room")!;
-    return last as { count: number; state: Board | Codes | Grid | Cups | Cards | Words | Town; waiting: number[] };
+    return last as { count: number; state: Board | Codes | Grid | Cups | Cards | Words | Town | Frames; waiting: number[] };
   }
 
   refused() {
@@ -168,10 +170,11 @@ test("two people play Dead and Wounded, and secrets stay on the server", async (
   b.send({ kind: "again" });
   await a.until(() => a.room!.match === 2);
   const { wins, target } = a.now.state as Codes;
-  assert.deepEqual([wins[0] + wins[1], target], [1, 3]);
+  assert.deepEqual([wins![0] + wins![1], target], [1, 3]);
 });
 
 const moves = {
+  bowling: (state: Frames) => ({ kind: "bowl", thrown: chooseThrow(state, Math.random) }),
   "four-in-a-row": (state: Grid) => ({ kind: "drop", column: chooseColumn(state, "easy", Math.random) }),
   "snakes-and-ladders": () => ({ kind: "roll" }),
   "liars-dice": (state: Cups) => decide(state, state.turn, Math.random),
