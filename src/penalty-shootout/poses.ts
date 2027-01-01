@@ -36,6 +36,17 @@ export const ready = (bob = 0, sway = 0): Pose =>
     feet: [[0.3, 0.085 + Math.max(0, bob) * 0.02, 0], [-0.3, 0.085 + Math.max(0, bob) * 0.02, 0]],
   });
 
+export const shuffle = (stride: number, way: number): Pose => {
+  const [wide, lift] = [Math.sin(stride), Math.cos(stride) * way];
+  return pose({
+    at: [0, 0.84 + Math.abs(wide) * 0.03, -0.06],
+    lean: [0.42, 0, -way * 0.07],
+    hands: [[0.46, 1.02, 0.38], [-0.46, 1.02, 0.38]],
+    elbows: [[0.8, -0.3, -0.5], [-0.8, -0.3, -0.5]],
+    feet: [[0.25 + wide * 0.13, 0.085 + Math.max(0, lift) * 0.09, 0], [-0.25 - wide * 0.13, 0.085 + Math.max(0, -lift) * 0.09, 0]],
+  });
+};
+
 export const spring = (x: number): Pose =>
   pose({
     at: [x * 0.16, 0.7, -0.02],

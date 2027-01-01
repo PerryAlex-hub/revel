@@ -100,9 +100,9 @@ Choose **Friends online**, open a room, and send the link or read out the five-l
 
 - Take turns to shoot and to keep goal.
 - To shoot, hold and drag up. A line shows the path of the ball, and a circle shows how far off it could land. The power goes up and down while you hold, so let go when you like it. A faster shot is harder to save, but its circle is bigger.
-- Bend the ball left or right, or curve a quick flick.
-- In goal, you see the shot coming. Swipe the way you want to dive. Dive too late and you won't reach it. The ball flies slower than a real one, so that you have time to react.
-- On a keyboard, aim with the arrows, press space to start the power and space again to shoot. In goal, the arrows dive.
+- The ball follows the line you draw. Drag straight and it goes straight. Drag in a curve and it bends.
+- In goal, slide your finger to move the keeper along the line. Once the ball is kicked, swipe to dive that way, or tap the place you want to reach. Dive too late and you won't get there. The ball flies slower than a real one, so that you have time to react.
+- On a keyboard, aim with the arrows, hold shift with left or right to bend, press space to start the power and space again to shoot. In goal, hold left or right to move and press space to dive that way.
 - Take 3 or 5 kicks each, then sudden death if it is level. Play to 3 wins, 5 wins, or with no limit.
 - The normal and sharp computers remember where you shoot. On one screen, pass it to the keeper after you aim.
 

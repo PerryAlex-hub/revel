@@ -16,13 +16,13 @@ function pick(weights: number[], random: () => number): number {
 export function chooseDive(state: State, random: () => number): Dive {
   const { shot } = state;
   const near = (spread: number) => (random() + random() - 1) * spread;
-  if (shot && random() < reading[state.level] * (1.35 - shot.power * 0.7)) return { x: shot.x + near(0.5), y: shot.y + near(0.5), when: 0.2 };
+  if (shot && random() < reading[state.level] * (1.35 - shot.power * 0.7)) return { x: shot.x + near(0.5), y: shot.y + near(0.5), when: 0.2, from: 0 };
   const seen = kicksOf(state, state.kicker).map(({ shot }) => shot);
   const learnt = learning[state.level];
   const side = pick(sides.map((side) => (side === 0 ? 0.35 : 1) + learnt * seen.filter((shot) => sideOf(shot) === side).length), random);
   const high = seen.filter(({ y }) => y > 1.2).length * learnt;
   const low = seen.length * learnt - high;
-  return { x: side * (2.1 + random() * 0.7), y: random() * (2 + high + low) < 1 + high ? 1.5 + random() * 0.4 : 0.4 + random() * 0.3, when: 0 };
+  return { x: side * (2.1 + random() * 0.7), y: random() * (2 + high + low) < 1 + high ? 1.5 + random() * 0.4 : 0.4 + random() * 0.3, when: 0, from: 0 };
 }
 
 export function chooseShot(state: State, random: () => number): Shot {

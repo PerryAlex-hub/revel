@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { colours } from "../palette.ts";
 import { winsOf } from "../play/match.ts";
 import { createScreen, type PlayingProps } from "../play/screen.tsx";
@@ -43,11 +43,8 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
   const over = phase === "over";
   const player = players[turn];
   const keeping = phase === "dive";
-  const [bend, setBend] = useState<-1 | 0 | 1>(0);
   const meter = useRef<HTMLDivElement>(null);
   const shooting = !busy && !covered && !keeping;
-
-  useEffect(() => game?.turnBall(bend), [bend, game]);
 
   useEffect(() => {
     if (!game) return;
@@ -62,33 +59,42 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
   }, [game]);
 
   useLayoutEffect(() => {
-    if (busy || covered) return;
+    if (!game || covered || over) return;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.25], ArrowDown: [0, -0.25] };
     const held = new Set<string>();
-    let leap: ReturnType<typeof setTimeout> | undefined;
+    const holds = (key: string) => Number(held.has(key));
+    const across = () => holds("ArrowRight") - holds("ArrowLeft");
     const type = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLButtonElement) return;
-      const move = { ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, 0.25], ArrowDown: [0, -0.25] }[event.key];
-      if (move && keeping) {
-        held.add(event.key);
-        leap ??= setTimeout(() => game?.nudge(Number(held.has("ArrowRight")) - Number(held.has("ArrowLeft")), Number(held.has("ArrowUp")) - Number(held.has("ArrowDown"))), 70);
-      } else if (move) game?.nudge(move[0], move[1]);
-      else if (event.key === " ") game?.go();
-      else return;
+      const move = moves[event.key];
+      if (!move && event.key !== " ") return;
       event.preventDefault();
+      if (event.repeat && event.key === " ") return;
+      held.add(event.key);
+      if (shooting && event.key === " ") game.go();
+      else if (shooting && event.shiftKey && move[0]) game.curl(move[0]);
+      else if (shooting) game.nudge(move[0], move[1]);
+      else if (event.key === " ") game.nudge(across(), holds("ArrowUp"));
+      else if (move[0]) game.step(-across());
+    };
+    const lift = ({ key }: KeyboardEvent) => {
+      held.delete(key);
+      if (moves[key]?.[0]) game.step(-across());
     };
     addEventListener("keydown", type);
+    addEventListener("keyup", lift);
     return () => {
-      clearTimeout(leap);
       removeEventListener("keydown", type);
+      removeEventListener("keyup", lift);
     };
-  }, [busy, covered, keeping, game]);
+  }, [covered, over, shooting, game]);
 
   const prompt = () => {
     if (busy && said) return said;
-    if (player.bot) return keeping ? "" : `${player.name} is about to shoot`;
+    if (player.bot) return keeping ? "" : `Slide to move. ${player.name} is about to shoot`;
     if (busy) return "";
     if (covered) return `${players[kicker].name} has aimed. Pass the screen to ${player.name}, the keeper`;
-    const text = keeping ? "Watch the ball, then swipe to dive!" : "Hold and drag up to aim. Let go to shoot";
+    const text = keeping ? "Slide to move. Swipe to dive when the ball is kicked!" : "Drag up to aim. Draw a curve to bend it";
     return player.name === "You" ? text : `${player.name}: ${text}`;
   };
   return (
@@ -100,12 +106,6 @@ function Playing({ view: { state, busy, said, covered }, game }: PlayingProps<St
         <div className="actions">
           {sudden(state) && !busy && !covered && <p className="night">Sudden death</p>}
           <p className="said" role="status">{prompt()}</p>
-          {shooting && (
-            <div className="bend" role="group" aria-label="Bend the ball">
-              <b>Bend</b>
-              {([[-1, "Left"], [0, "Straight"], [1, "Right"]] as const).map(([value, name]) => <button key={value} type="button" aria-pressed={bend === value} onClick={() => setBend(value)}>{name}</button>)}
-            </div>
-          )}
           {covered && !busy && <button className="main ready" type="button" onClick={() => game?.peek()}>I&apos;m {player.name}</button>}
           <div className="moves">
             {!busy && !covered && spots.map(([name, x, y]) => <button key={name} type="button" onClick={() => game?.pick({ x, y })}>{keeping ? "Dive" : "Shoot"}: {name.toLowerCase()}</button>)}
@@ -129,11 +129,10 @@ export const PenaltyShootout = createScreen<State, Action, Event, { most: number
   help: (
     <>
       <p>You take turns to shoot and to keep goal. Most goals wins. If it&apos;s level at the end, you go on one kick each until someone is ahead.</p>
-      <p><b>To shoot,</b> hold and drag up. The line shows where the ball will go. The circle shows how far off it could land, and it grows with power. Power goes up and down while you hold, so let go when you like it. In a hurry? A quick flick shoots too.</p>
-      <p><b>To bend it,</b> choose left or right first, or curve your flick.</p>
-      <p><b>In goal,</b> watch the ball and swipe the way you want to dive. Swipe up to reach the top corners. Dive too late and you won&apos;t reach it.</p>
+      <p><b>To shoot,</b> hold and drag up. The ball follows the line you draw: drag straight and it goes straight, drag in a curve and it bends. The circle shows how far off it could land, and it grows with power. Power goes up and down while you hold, so let go when you like it. In a hurry? A quick flick shoots too.</p>
+      <p><b>In goal,</b> slide your finger to move the keeper along the line, before and after the kick. Once the ball is kicked, swipe to dive that way, or tap the place you want to reach. Dive too late and you won&apos;t get there.</p>
       <p>The normal and sharp computers remember where you like to shoot.</p>
-      <p>On a keyboard, aim with the arrows, press space to start the power and space again to shoot. In goal, the arrows dive, and two arrows together reach the corners.</p>
+      <p>On a keyboard, aim with the arrows, hold shift with left or right to bend, press space to start the power and space again to shoot. In goal, hold left or right to move and press space to dive that way. Add the up arrow for the top corner.</p>
     </>
   ),
   load: () => import("./game.ts").then(({ prepare }) => prepare()),
